@@ -1659,7 +1659,7 @@ Return valid JSON matching the VideoScript schema.`;
       }
       return {
         type: 'image' as const,
-        mediaUrl: brand.websiteMobileScreenshotUrl || brand.websiteScreenshotUrl || 'https://iad.microlink.io/8cqABHIJQGemINk0-PISCSUTl2kEAw63vIjNXYJ6Kq0E8PYe94S1nj1VBftlbcGYfll3GD7WWGEnwaT90WNz-g.png',
+        mediaUrl: brand.websiteMobileScreenshotUrl || brand.websiteScreenshotUrl || 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1200&auto=format&fit=crop&q=80',
         label: `${brand.name} Brand Visual`
       };
     }
@@ -1691,12 +1691,12 @@ Return valid JSON matching the VideoScript schema.`;
         return {
           type: 'image' as const,
           mediaUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=1200&auto=format&fit=crop&q=80',
-          label: 'Hand-Tied Extensions Booking Offer'
+          label: `${brand.name} Offer Endscreen`
         };
       }
       return {
         type: 'image' as const,
-        mediaUrl: brand.websiteMobileScreenshotUrl || brand.websiteScreenshotUrl || 'https://iad.microlink.io/8cqABHIJQGemINk0-PISCSUTl2kEAw63vIjNXYJ6Kq0E8PYe94S1nj1VBftlbcGYfll3GD7WWGEnwaT90WNz-g.png',
+        mediaUrl: brand.websiteMobileScreenshotUrl || brand.websiteScreenshotUrl || 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1200&auto=format&fit=crop&q=80',
         label: `${brand.name} Offer Endscreen`
       };
     }
@@ -1748,7 +1748,7 @@ Return valid JSON matching the VideoScript schema.`;
         return {
           type: 'image' as const,
           mediaUrl: 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?w=1200&auto=format&fit=crop&q=80',
-          label: 'EviDraw Interactive Canvas UI',
+          label: `${brand.name} Interactive Workspace UI`,
           isActorVideo: false
         };
       }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { Brand, Post, SocialChannel, VideoScript, CarouselSlide } from '../types/brand';
 import { VideoScriptRenderer } from './VideoScriptRenderer';
 import { CarouselRenderer } from './CarouselRenderer';
@@ -439,9 +439,9 @@ function buildBrandAdPack(brand: Brand, customTopic?: string) {
         ? 'Stop Picking Lottery Numbers Blindly.'
         : isOptionCove
         ? 'Stop Buying Lotto Calls That Expire Worthless.'
-        : isSalon
+        : bId.includes('artisan')
         ? 'Brassiness & Faded Color Ruining Your Look?'
-        : isExtensions
+        : isExtensions && bId.includes('crown')
         ? 'Tired of Thin Ends & Visible Extension Bonds?'
         : topic0.slice(0, 60),
       subheadline: brand.tagline || `Experience ${brand.name} — built for ${brand.targetAudience || 'real results'}.`,
@@ -623,8 +623,20 @@ export function ModelStudio({
   const [generatingAiBgForId, setGeneratingAiBgForId] = useState<string | null>(null);
   const [exportingOptionId, setExportingOptionId] = useState<string | null>(null);
   const [lastTopicPrompt, setLastTopicPrompt] = useState<string>('');
+  const [bgVariationCounter, setBgVariationCounter] = useState<number>(0);
 
   const promptInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Strict brand isolation: clear overrides, prompt state, and attached references when active brand switches
+  useEffect(() => {
+    setCustomImageAdOverrides({});
+    setLastTopicPrompt('');
+    setStatusMessage(null);
+    setAttachedAssetUrl(null);
+    setAttachedAssetLabel(null);
+    setActiveGeneratedPostId(null);
+    setBgVariationCounter(0);
+  }, [brand.id]);
 
   const brandPosts = useMemo(
     () => posts.filter((p) => p.brandId === brand.id),
@@ -920,18 +932,37 @@ export function ModelStudio({
   // Generate a fresh AI background for a specific Image Ad card using /api/generate-media
   const handleGenerateAiBackgroundForOption = async (option: StudioImageAdOption) => {
     setGeneratingAiBgForId(option.id);
-    setStatusMessage(`🎨 Generating AI commercial background for "${option.angleName}"...`);
+    setStatusMessage(`🎨 Generating AI commercial background for ${brand.name} — "${option.angleName}"...`);
     try {
+      const nextVarIdx = bgVariationCounter;
+      setBgVariationCounter((prev) => prev + 1);
+      const geminiKey =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('brandcommand_gemini_key') ||
+            localStorage.getItem('brandcommand_media_api_key') ||
+            ''
+          : '';
+      const brandFallbackImages = [
+        brand.websiteDesktopScreenshotUrl,
+        brand.websiteMobileScreenshotUrl,
+        brand.websiteScreenshotUrl,
+        ...(brand.brandAssets || []).map((a) => a.url)
+      ].filter((u): u is string => Boolean(u));
+
       const res = await fetch('/api/generate-media', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          provider: 'gemini',
           type: 'image',
-          model: 'gemini-nano-banana-2.1',
+          imageModel: 'gemini-nano-banana-2.1',
+          apiKey: geminiKey,
           prompt: `${option.visualPrompt}. Brand: ${brand.name} (${brand.tagline}). Ultra-crisp commercial ad background, no text overlays.`,
           aspectRatio: selectedImageRatio,
           brandName: brand.name,
           brandCategory: brand.category,
+          brandFallbackImages,
+          variationIndex: nextVarIdx,
           primaryColor: brand.primaryColor
         })
       });
@@ -944,10 +975,10 @@ export function ModelStudio({
             bgImageUrl: data.mediaUrl
           }
         }));
-        setStatusMessage(`✨ Updated "${option.angleName}" with a fresh AI background!`);
+        setStatusMessage(data.note || `✨ Updated "${option.angleName}" with a fresh visual for ${brand.name}!`);
       }
     } catch {
-      setStatusMessage(`⚠️ Could not reach AI image generator — keeping live brand visual.`);
+      setStatusMessage(`⚠️ Could not reach AI image generator — keeping live ${brand.name} visual.`);
     } finally {
       setGeneratingAiBgForId(null);
     }

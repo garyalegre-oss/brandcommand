@@ -86,8 +86,8 @@ export function CampaignMultiplier({ brand, onSavePost }: CampaignMultiplierProp
     try {
       const activeKey =
         typeof window !== 'undefined'
-          ? localStorage.getItem('brandcommand_google_cloud_tts_key') ||
-            localStorage.getItem('brandcommand_gemini_key') ||
+          ? localStorage.getItem('brandcommand_gemini_key') ||
+            localStorage.getItem('brandcommand_media_api_key') ||
             ''
           : '';
 
@@ -101,7 +101,13 @@ export function CampaignMultiplier({ brand, onSavePost }: CampaignMultiplierProp
           aspectRatio: '1:1',
           imageModel: 'gemini-nano-banana-2.1',
           apiKey: activeKey,
-          brandCategory: brand.category
+          brandName: brand.name,
+          brandCategory: brand.category,
+          brandFallbackImages: [
+            brand.websiteDesktopScreenshotUrl,
+            brand.websiteMobileScreenshotUrl,
+            brand.websiteScreenshotUrl
+          ].filter(Boolean)
         })
       });
       const data = await res.json();

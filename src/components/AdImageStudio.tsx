@@ -109,9 +109,9 @@ const VISUAL_STYLE_PRESETS = [
   },
   {
     id: 'data_matrix',
-    label: '📊 Data & Probability Matrix',
+    label: '📊 Data & Growth Analytics',
     promptSuffix:
-      'futuristic precision probability matrix, glowing combinatorial number grid, clean data visualization overlays, depth of field, high-conviction fintech/analytics aesthetic'
+      'clean modern growth metrics dashboard, glowing performance curves and conversion analytics visualization, crisp depth of field, high-conviction SaaS and commercial aesthetic'
   },
   {
     id: 'editorial_lifestyle',
@@ -191,6 +191,7 @@ export function AdImageStudio({ brand, onSavePost, onUpdateBrand, onOpenSocialHu
   const [isOptimizingCopy, setIsOptimizingCopy] = useState<boolean>(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [gallery, setGallery] = useState<GeneratedAdAsset[]>([]);
+  const [variationCounter, setVariationCounter] = useState<number>(0);
   const [isExportingPng, setIsExportingPng] = useState<boolean>(false);
   const [isExportingAllSizes, setIsExportingAllSizes] = useState<boolean>(false);
   const [justQueued, setJustQueued] = useState<boolean>(false);
@@ -201,15 +202,13 @@ export function AdImageStudio({ brand, onSavePost, onUpdateBrand, onOpenSocialHu
   const [isPublishingNow, setIsPublishingNow] = useState<boolean>(false);
   const [publishedLinks, setPublishedLinks] = useState<Partial<Record<SocialChannel, string>> | null>(null);
 
-  // API Key State
+  // API Key State (never mix Google Cloud TTS-only keys into Gemini image generation)
   const [googleApiKey, setGoogleApiKey] = useState<string>('');
 
   useEffect(() => {
     try {
       const saved =
-        localStorage.getItem('brandcommand_google_cloud_tts_key') ||
         localStorage.getItem('brandcommand_gemini_key') ||
-        localStorage.getItem('brandcommand_voice_api_key') ||
         localStorage.getItem('brandcommand_media_api_key') ||
         '';
       if (saved) setGoogleApiKey(saved);
@@ -218,23 +217,38 @@ export function AdImageStudio({ brand, onSavePost, onUpdateBrand, onOpenSocialHu
 
   // Initialize defaults when brand changes
   useEffect(() => {
+    const bNameLow = brand.name.toLowerCase();
     const isVarbona =
       brand.id === 'brand-varbona' ||
       brand.slug?.toLowerCase().includes('varbona') ||
-      brand.name.toLowerCase().includes('varbona');
+      bNameLow.includes('varbona');
+    const isSalonBrand = brand.category === 'salon' || bNameLow.includes('salon');
+    const isExtensionsBrand = brand.category === 'extensions' || bNameLow.includes('extension');
 
     const defaultImg =
       brand.websiteMobileScreenshotUrl ||
       brand.websiteScreenshotUrl ||
+      brand.websiteDesktopScreenshotUrl ||
+      brand.brandAssets?.[0]?.url ||
       (isVarbona
         ? 'https://iad.microlink.io/AaPvcvMN7HITD6LobOa-aF_FN7_7WC5X-34vXizM5VfTQxfnBhzwnaLmH9brUdizQIy0lqs7U_7m7iCVNiq-Lw.png'
         : isLottery
         ? 'https://iad.microlink.io/8cqABHIJQGemINk0-PISCSUTl2kEAw63vIjNXYJ6Kq0E8PYe94S1nj1VBftlbcGYfll3GD7WWGEnwaT90WNz-g.png'
-        : 'https://images.unsplash.com/photo-1642543492481-44e81e3914a7?w=1200&auto=format&fit=crop&q=80');
+        : isSalonBrand
+        ? 'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=1200&auto=format&fit=crop&q=80'
+        : isExtensionsBrand
+        ? 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=1200&auto=format&fit=crop&q=80'
+        : brand.category === 'fintech'
+        ? 'https://images.unsplash.com/photo-1642543492481-44e81e3914a7?w=1200&auto=format&fit=crop&q=80'
+        : 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1200&auto=format&fit=crop&q=80');
 
     setActiveImageUrl(defaultImg);
     setLogoUrl(brand.logoUrl || (isLottery ? 'https://evidraw.com/brand/evidraw-app-icon.svg' : ''));
     setPublishedLinks(null);
+    setGallery([]);
+    setVariationCounter(0);
+    setActiveVariantId('');
+    setStatusNotice(null);
 
     const cleanSiteUrl = brand.websiteUrl || `https://${brand.slug || 'varbona'}.com`;
     const defaultKw = brand.name.replace(/[^a-zA-Z]/g, '').slice(0, 6).toUpperCase() || 'VIP';
@@ -564,13 +578,21 @@ export function AdImageStudio({ brand, onSavePost, onUpdateBrand, onOpenSocialHu
       const activeKey =
         googleApiKey ||
         (typeof window !== 'undefined'
-          ? localStorage.getItem('brandcommand_google_cloud_tts_key') ||
-            localStorage.getItem('brandcommand_gemini_key') ||
+          ? localStorage.getItem('brandcommand_gemini_key') ||
             localStorage.getItem('brandcommand_media_api_key') ||
             ''
           : '');
 
       const logoRef = await getLogoBase64ForAi();
+      const currentVariationIdx = variationCounter;
+      setVariationCounter((prev) => prev + 1);
+
+      const brandFallbackImages = [
+        brand.websiteDesktopScreenshotUrl,
+        brand.websiteMobileScreenshotUrl,
+        brand.websiteScreenshotUrl,
+        ...(brand.brandAssets || []).map((a) => a.url)
+      ].filter((u): u is string => Boolean(u));
 
       const res = await fetch('/api/generate-media', {
         method: 'POST',
@@ -582,7 +604,10 @@ export function AdImageStudio({ brand, onSavePost, onUpdateBrand, onOpenSocialHu
           aspectRatio: activePreset.ratio,
           imageModel,
           apiKey: activeKey,
+          brandName: brand.name,
           brandCategory: brand.category,
+          brandFallbackImages,
+          variationIndex: currentVariationIdx,
           referenceImageBase64: logoRef?.base64,
           referenceImageMimeType: logoRef?.mimeType
         })
@@ -1803,7 +1828,11 @@ export function AdImageStudio({ brand, onSavePost, onUpdateBrand, onOpenSocialHu
                   rows={2}
                   value={customPrompt}
                   onChange={(e) => setCustomPrompt(e.target.value)}
-                  placeholder={`e.g. Split screen: crumpled paper ticket on the left vs sleek ${brand.name} portfolio grid on the right...`}
+                  placeholder={
+                    isLottery
+                      ? `e.g. Split screen: crumpled paper ticket on the left vs sleek ${brand.name} portfolio grid on the right...`
+                      : `e.g. Sleek commercial hero visual for ${brand.name}: ${brand.tagline || 'modern brand showcase'}...`
+                  }
                   className="w-full px-3 py-2 text-xs rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-purple-500"
                 />
               </div>

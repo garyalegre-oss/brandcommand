@@ -114,7 +114,11 @@ export async function POST(req: NextRequest) {
       if (channel === 'instagram' && conn?.accessToken && !conn.isSandbox && conn?.platformId) {
         try {
           const igCaption = `${post.content}\n\n${post.tags?.map((t: string) => (t.startsWith('#') ? t : `#${t}`)).join(' ') || ''}`.trim();
-          const imageUrlToPost = post.imageUrl || brand.websiteMobileScreenshotUrl || 'https://evidraw.com/og.png';
+          const imageUrlToPost =
+            post.imageUrl ||
+            brand.websiteMobileScreenshotUrl ||
+            brand.websiteScreenshotUrl ||
+            'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1200&auto=format&fit=crop&q=80';
           const containerRes = await fetch(
             `https://graph.facebook.com/v21.0/${conn.platformId}/media`,
             {

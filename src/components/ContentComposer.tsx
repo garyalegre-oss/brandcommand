@@ -365,7 +365,9 @@ export function ContentComposer({ brand, onSavePost, onUpdateBrand }: ContentCom
                     prompt: `${hookAction}, realistic product presentation for ${brand.name} (${brand.category}), 9:16 vertical composition, commercial studio lighting, 8k resolution`,
                     type: 'image',
                     apiKey: userKey,
-                    brandCategory: brand.category
+                    brandName: brand.name,
+                    brandCategory: brand.category,
+                    variationIndex: 0
                   })
                 });
                 const data = await res.json();
@@ -397,7 +399,9 @@ export function ContentComposer({ brand, onSavePost, onUpdateBrand }: ContentCom
                     prompt: `${sceneAction}, clear visual action for ${brand.name} (${brand.category}), authentic user interface, 9:16 vertical video frame, commercial 4k quality`,
                     type: 'image',
                     apiKey: userKey,
-                    brandCategory: brand.category
+                    brandName: brand.name,
+                    brandCategory: brand.category,
+                    variationIndex: idx + 1
                   })
                 });
                 const data = await res.json();
