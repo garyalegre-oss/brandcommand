@@ -1,4 +1,4 @@
-import hashlib,json,os,unittest
+import hashlib,io,json,os,unittest,urllib.error
 from unittest.mock import patch
 import cloud_daily as cloud
 import run_once as worker
@@ -22,4 +22,17 @@ class CloudTests(unittest.TestCase):
         with patch.dict(os.environ,{'CLOUD_AUTOMATION_ENABLED':'true','EVIDRAW_CLOUD_TOKEN':'a'*64}),patch.object(worker,'send',return_value={'paused':True}),patch.object(worker,'execute') as execute:cloud.main();execute.assert_not_called()
     def test_empty_no_render(self):
         with patch.dict(os.environ,{'CLOUD_AUTOMATION_ENABLED':'true','EVIDRAW_CLOUD_TOKEN':'a'*64}),patch.object(worker,'send',return_value={'job':None}),patch.object(worker,'execute') as execute:cloud.main();execute.assert_not_called()
+    def test_safe_http_detail_redacts_tokens(self):
+        body=io.BytesIO(json.dumps({'error':'YouTube upload failed for Bearer secret123 and '+'a'*64}).encode())
+        err=urllib.error.HTTPError('https://evidraw.com',502,'Bad Gateway',{},body)
+        detail=cloud.safe_http_detail(err)
+        self.assertIn('HTTP 502',detail)
+        self.assertNotIn('secret123',detail)
+        self.assertNotIn('a'*24,detail)
+    def test_transient_retry_recovers_on_502(self):
+        err=urllib.error.HTTPError('https://evidraw.com',502,'Bad Gateway',{},io.BytesIO(b'{"error":"gateway timeout"}'))
+        with patch.object(worker,'send',side_effect=[err,{'paused':True}]) as send,patch.object(cloud.time,'sleep'):
+            res=cloud.send_with_transient_retry('a'*64,{'action':'discover'},'discover',retries=2)
+            self.assertEqual(res,{'paused':True})
+            self.assertEqual(send.call_count,2)
 if __name__=='__main__':unittest.main()
