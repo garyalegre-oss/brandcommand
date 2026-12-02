@@ -121,6 +121,11 @@ export default function Home() {
           return b;
         });
 
+        // Remove retired placeholder brand ('brand-games') so old browser caches never re-upload it
+        const beforeFilterLen = parsed.length;
+        parsed = parsed.filter((b) => b.id !== 'brand-games');
+        if (parsed.length !== beforeFilterLen) upgraded = true;
+
         localBrands = parsed;
         setBrands(parsed);
         if (upgraded) {

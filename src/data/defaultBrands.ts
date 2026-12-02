@@ -388,25 +388,80 @@ export const DEFAULT_BRANDS: Brand[] = [
     ]
   },
   {
-    id: 'brand-games',
-    name: 'Arcade & Play-to-Earn Games',
-    slug: 'arcade-games',
-    tagline: 'Fast-paced arcade games with real tangible rewards & leaderboards',
-    category: 'gaming',
-    websiteUrl: 'https://arcadegames.gg',
-    primaryColor: '#db2777', // Cyberpunk Pink
-    secondaryColor: '#fdf2f8',
+    id: 'brand-salongain',
+    name: 'SalonGain AI',
+    slug: 'salongain',
+    tagline: 'Fill last-minute salon openings, answer calls 24/7 with AI, and grow Shopify VIP loyalty.',
+    category: 'salon',
+    websiteUrl: 'https://www.salongain.com',
+    websiteScreenshotUrl: 'https://iad.microlink.io/nzc9vjS9QQs1fyX9g1DwN1URg2Xaph5RZ2Z7uJHx2Rye7UvcqlKEAQTaBZ_H1Dxgj9ql2AiUm-xO5D7eBRl9pQ.png',
+    websiteMobileScreenshotUrl: 'https://iad.microlink.io/nzc9vjS9QQs1fyX9g1DwN1URg2Xaph5RZ2Z7uJHx2Rye7UvcqlKEAQTaBZ_H1Dxgj9ql2AiUm-xO5D7eBRl9pQ.png',
+    websiteDesktopScreenshotUrl: 'https://iad.microlink.io/-JDcTM-eHKQZfiCuUWfTfsMqgxlziXzBr1hRiatYkCCyFE8XD-qFQxlYaTFsJjx3Pyoh4pSzf2UOadvdZEo5mg.png',
+    logoUrl: 'https://www.salongain.com/salongain-app-icon-1200.png',
+    typography: 'Cormorant Garamond',
+    primaryColor: '#c89b52',
+    secondaryColor: '#121216',
     textColor: '#ffffff',
-    logoEmoji: '🕹️',
-    voicePersona: 'Hype, gamer-fluent, playful, competitive, and transparent. High energy, loves memes, boss battles, high scores, and community tournaments.',
-    targetAudience: 'Casual gamers, arcade enthusiasts, crypto gamers, competitive leaderboard climbers.',
-    defaultChannels: ['tiktok', 'youtube', 'twitter', 'facebook'],
-    commonHashtags: ['#GamingCommunity', '#IndieGameDev', '#ArcadeGames', '#PlayToEarn', '#Speedrun'],
+    logoEmoji: '👑',
+    voicePersona: 'Refined, results-driven, salon-owner fluent, and modern luxury. Speaks directly to salon & spa owners who want empty chairs filled automatically, zero missed calls, and higher retail & rebooking revenue without spammy marketing.',
+    targetAudience: 'Hair salon owners, med-spa directors, multi-chair studio managers, and beauty entrepreneurs using Booker, Mindbody, Square, Boulevard, Vagaro, Phorest, Zenoti, Mangomint, or Shopify.',
+    defaultChannels: ['instagram', 'tiktok', 'facebook', 'linkedin'],
+    commonHashtags: [
+      '#SalonGainAI',
+      '#SalonMarketing',
+      '#SalonOwner',
+      '#HairSalonBusiness',
+      '#BeautyTech',
+      '#BookerAutomation',
+      '#SalonGrowth',
+      '#SpaMarketing'
+    ],
+    brandAssets: [
+      {
+        id: 'salongain_desktop_hq',
+        name: '💻 SalonGain AI Command Center (16:9 Desktop)',
+        type: 'screenshot',
+        viewport: 'desktop',
+        url: 'https://iad.microlink.io/-JDcTM-eHKQZfiCuUWfTfsMqgxlziXzBr1hRiatYkCCyFE8XD-qFQxlYaTFsJjx3Pyoh4pSzf2UOadvdZEo5mg.png',
+        label: '💻 SalonGain AI Command Center (16:9)',
+        routePath: '/',
+        uiSummary: 'SalonGain AI Command Center showing 3-Step Salon Setup, Booker/Mindbody/Vagaro Connectors, Gap Scanner, Live 2-Way Client SMS Desk, 24/7 AI Phone Receptionist, Email AI Studio & Shopify Loyalty',
+        tutorialStepSuggestion: 'Open your SalonGain AI Command Center to connect Booker, Mindbody, Square, or Vagaro in under 3 minutes and launch automated gap filling.'
+      },
+      {
+        id: 'salongain_mobile_app',
+        name: '📱 SalonGain AI Mobile View (9:16)',
+        type: 'screenshot',
+        viewport: 'mobile',
+        url: 'https://iad.microlink.io/nzc9vjS9QQs1fyX9g1DwN1URg2Xaph5RZ2Z7uJHx2Rye7UvcqlKEAQTaBZ_H1Dxgj9ql2AiUm-xO5D7eBRl9pQ.png',
+        label: '📱 SalonGain AI Mobile View (9:16)',
+        routePath: '/',
+        uiSummary: 'Mobile Salon Command Center with Last-Minute Openings Gap Scanner, 1-Tap SMS Templates, and 24/7 AI Phone Receptionist',
+        tutorialStepSuggestion: 'Trigger the Last-Minute Cancellation Gap Scanner right from your phone to match due-to-rebook clients by stylist and cadence with built-in anti-spam caps.'
+      },
+      {
+        id: 'salongain_logo_icon',
+        name: 'SalonGain AI Official App Icon',
+        type: 'logo',
+        url: 'https://www.salongain.com/salongain-app-icon-1200.png',
+        label: 'SalonGain AI Official Icon'
+      }
+    ],
+    autoPilot: {
+      enabled: true,
+      mode: 'review_first',
+      postsPerDay: 2,
+      preferredTimes: ['09:30', '17:30'],
+      autoReplenishLibrary: true,
+      minLibraryBuffer: 4,
+      includeFormats: ['video_script', 'carousel', 'single', 'thread'],
+      targetChannels: ['instagram', 'tiktok', 'linkedin']
+    },
     suggestedTopics: [
-      'Only 0.4% of players beat Level 9: Can you dodge the neon laser grid?',
-      'Weekly Tournament Leaderboard: Who is taking home the top prize on Sunday?',
-      'Behind the code: How we designed the physics engine for our new arcade release',
-      'Gameplay teaser: 15 seconds of pure adrenaline gameplay'
+      'How SalonGain AI fills last-minute salon cancellations in minutes with anti-spam smart SMS',
+      'Never miss another booking call: Inside the 24/7 AI Phone Receptionist built for busy salons',
+      'Connect Booker, Mindbody, Square, Boulevard, or Vagaro + Shopify VIP Loyalty in under 3 minutes',
+      'How luxury salons recover thousands in empty mid-week chair hours without discounting their brand'
     ]
   }
 ];
