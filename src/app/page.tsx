@@ -64,14 +64,44 @@ export default function Home() {
   const [isAdIntelOpen, setIsAdIntelOpen] = useState(true);
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
   const [showHeaderBrandDna, setShowHeaderBrandDna] = useState(false);
+  const [dbSyncStatus, setDbSyncStatus] = useState<'checking' | 'connected' | 'local' | 'syncing'>('checking');
 
-  // Load persisted state from localStorage on mount
+  const syncToPostgres = async (payload: {
+    brands?: Brand[];
+    posts?: Post[];
+    contacts?: Contact[];
+    deletedBrandIds?: string[];
+    deletedPostIds?: string[];
+    deletedContactIds?: string[];
+  }) => {
+    try {
+      setDbSyncStatus((prev) => (prev === 'connected' ? 'syncing' : prev));
+      const res = await fetch('/api/db/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data?.connected) {
+        setDbSyncStatus('connected');
+      } else {
+        setDbSyncStatus('local');
+      }
+    } catch {
+      setDbSyncStatus((prev) => (prev === 'syncing' ? 'connected' : 'local'));
+    }
+  };
+
+  // Load persisted state from localStorage immediately, then hydrate & sync with PostgreSQL
   useEffect(() => {
+    let localBrands: Brand[] = DEFAULT_BRANDS;
+    let localPosts: Post[] = INITIAL_POSTS;
+    let localContacts: Contact[] = INITIAL_CONTACTS;
+
     try {
       const savedBrands = localStorage.getItem('brandcommand_brands');
       if (savedBrands) {
         let parsed: Brand[] = JSON.parse(savedBrands);
-        // Seamless upgrade: if user has old cached placeholder for Evidraw with painter emoji 🎨 or missing live screenshot
         let upgraded = false;
         parsed = parsed.map((b) => {
           if (b.id === 'brand-evidraw' || b.websiteUrl?.includes('evidraw.com')) {
@@ -91,6 +121,7 @@ export default function Home() {
           return b;
         });
 
+        localBrands = parsed;
         setBrands(parsed);
         if (upgraded) {
           try {
@@ -100,8 +131,7 @@ export default function Home() {
       }
       const savedPosts = localStorage.getItem('brandcommand_posts');
       if (savedPosts) {
-        let parsedPosts: Post[] = JSON.parse(savedPosts);
-        // Clean up any legacy generic "manual notes aren't evidence" posts generated for non-Evidraw brands
+        const parsedPosts: Post[] = JSON.parse(savedPosts);
         const cleanedPosts = parsedPosts.filter(
           (p) =>
             !(
@@ -109,6 +139,7 @@ export default function Home() {
               p.videoScript?.ugcStoryText?.includes("manual notes aren't evidence")
             )
         );
+        localPosts = cleanedPosts;
         setPosts(cleanedPosts);
         if (cleanedPosts.length !== parsedPosts.length) {
           try {
@@ -118,7 +149,8 @@ export default function Home() {
       }
       const savedContacts = localStorage.getItem('brandcommand_contacts');
       if (savedContacts) {
-        setContacts(JSON.parse(savedContacts));
+        localContacts = JSON.parse(savedContacts);
+        setContacts(localContacts);
       }
       const savedActiveBrand = localStorage.getItem('brandcommand_active_brand');
       if (savedActiveBrand) {
@@ -127,27 +159,99 @@ export default function Home() {
     } catch {
       // Ignore storage errors
     }
+
+    // Hydrate from PostgreSQL and auto-migrate any local-only records (e.g. SalonGain)
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/db/state', { cache: 'no-store' });
+        const data = await res.json();
+        if (cancelled) return;
+
+        if (!data?.connected) {
+          setDbSyncStatus('local');
+          return;
+        }
+
+        const remoteBrands: Brand[] = Array.isArray(data.brands) ? data.brands : [];
+        const remotePosts: Post[] = Array.isArray(data.posts) ? data.posts : [];
+        const remoteContacts: Contact[] = Array.isArray(data.contacts) ? data.contacts : [];
+
+        // First-time DB bootstrap: migrate all existing localStorage data up into PostgreSQL
+        if (remoteBrands.length === 0) {
+          await syncToPostgres({
+            brands: localBrands,
+            posts: localPosts,
+            contacts: localContacts
+          });
+          setDbSyncStatus('connected');
+          return;
+        }
+
+        // Merge remote + any local-only records not yet in PostgreSQL so nothing is ever lost
+        const remoteBrandIds = new Set(remoteBrands.map((b) => b.id));
+        const localOnlyBrands = localBrands.filter((b) => !remoteBrandIds.has(b.id));
+        const mergedBrands = [...remoteBrands, ...localOnlyBrands];
+
+        const remotePostIds = new Set(remotePosts.map((p) => p.id));
+        const localOnlyPosts = localPosts.filter((p) => !remotePostIds.has(p.id));
+        const mergedPosts = [...localOnlyPosts, ...remotePosts];
+
+        const remoteContactIds = new Set(remoteContacts.map((c) => c.id));
+        const localOnlyContacts = localContacts.filter((c) => !remoteContactIds.has(c.id));
+        const mergedContacts = [...remoteContacts, ...localOnlyContacts];
+
+        setBrands(mergedBrands);
+        setPosts(mergedPosts);
+        setContacts(mergedContacts);
+
+        try {
+          localStorage.setItem('brandcommand_brands', JSON.stringify(mergedBrands));
+          localStorage.setItem('brandcommand_posts', JSON.stringify(mergedPosts));
+          localStorage.setItem('brandcommand_contacts', JSON.stringify(mergedContacts));
+        } catch {}
+
+        if (localOnlyBrands.length > 0 || localOnlyPosts.length > 0 || localOnlyContacts.length > 0) {
+          await syncToPostgres({
+            brands: localOnlyBrands.length > 0 ? localOnlyBrands : undefined,
+            posts: localOnlyPosts.length > 0 ? localOnlyPosts : undefined,
+            contacts: localOnlyContacts.length > 0 ? localOnlyContacts : undefined
+          });
+        }
+
+        setDbSyncStatus('connected');
+      } catch {
+        if (!cancelled) setDbSyncStatus('local');
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const saveBrands = (newBrands: Brand[]) => {
+  const saveBrands = (newBrands: Brand[], deletedBrandIds?: string[]) => {
     setBrands(newBrands);
     try {
       localStorage.setItem('brandcommand_brands', JSON.stringify(newBrands));
     } catch {}
+    void syncToPostgres({ brands: newBrands, deletedBrandIds });
   };
 
-  const savePosts = (newPosts: Post[]) => {
+  const savePosts = (newPosts: Post[], deletedPostIds?: string[]) => {
     setPosts(newPosts);
     try {
       localStorage.setItem('brandcommand_posts', JSON.stringify(newPosts));
     } catch {}
+    void syncToPostgres({ posts: newPosts, deletedPostIds });
   };
 
-  const saveContacts = (newContacts: Contact[]) => {
+  const saveContacts = (newContacts: Contact[], deletedContactIds?: string[]) => {
     setContacts(newContacts);
     try {
       localStorage.setItem('brandcommand_contacts', JSON.stringify(newContacts));
     } catch {}
+    void syncToPostgres({ contacts: newContacts, deletedContactIds });
   };
 
   const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
@@ -194,7 +298,7 @@ export default function Home() {
   };
 
   const handleDeletePost = (postId: string) => {
-    savePosts(posts.filter((p) => p.id !== postId));
+    savePosts(posts.filter((p) => p.id !== postId), [postId]);
   };
 
   const handleUpdateStatus = (postId: string, status: Post['status']) => {
@@ -243,7 +347,7 @@ export default function Home() {
   };
 
   const handleDeleteContact = (contactId: string) => {
-    saveContacts(contacts.filter((c) => c.id !== contactId));
+    saveContacts(contacts.filter((c) => c.id !== contactId), [contactId]);
   };
 
   const handleToggleContactStatus = (contactId: string) => {
@@ -786,6 +890,40 @@ export default function Home() {
 
               {/* Active Brand DNA Toggle & Status Pills */}
               <div className="hidden md:flex items-center gap-1.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => syncToPostgres({ brands, posts, contacts })}
+                  className={`px-2 py-1 rounded-xl border font-bold flex items-center gap-1 transition-colors ${
+                    dbSyncStatus === 'connected' || dbSyncStatus === 'syncing'
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                      : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 border-neutral-200 dark:border-neutral-700'
+                  }`}
+                  title={
+                    dbSyncStatus === 'connected'
+                      ? 'PostgreSQL cloud database synced — click to force sync'
+                      : dbSyncStatus === 'syncing'
+                      ? 'Syncing changes to PostgreSQL...'
+                      : 'Running on localStorage — add DATABASE_URL in Render to activate PostgreSQL sync'
+                  }
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      dbSyncStatus === 'connected'
+                        ? 'bg-emerald-500'
+                        : dbSyncStatus === 'syncing'
+                        ? 'bg-amber-400 animate-pulse'
+                        : 'bg-neutral-400'
+                    }`}
+                  />
+                  <span>
+                    {dbSyncStatus === 'connected'
+                      ? 'Postgres'
+                      : dbSyncStatus === 'syncing'
+                      ? 'Syncing...'
+                      : 'Local DB'}
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setShowHeaderBrandDna((prev) => !prev)}

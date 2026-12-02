@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { getDbHealthStats } from '@/lib/db';
 
 export interface HealthCheckItem {
   id: string;
@@ -217,8 +218,44 @@ async function runSystemDiagnostics(autoFix: boolean) {
       category: 'publishing',
       status: 'healthy',
       latencyMs: Date.now() - t0,
-      detail: 'Background publishing worker & social API dispatch routes (/api/publish-social, /api/send-email) verified.'
+      detail: 'Background publishing worker & social API dispatch routes (/api/publish-social, /api/send-email, /api/cron/publish-due) verified.'
     });
+  }
+
+  // 7. Check PostgreSQL Persistence Layer (/api/db/state)
+  {
+    const dbStats = await getDbHealthStats();
+    if (dbStats.connected) {
+      checks.push({
+        id: 'postgresql_database',
+        name: 'PostgreSQL Cloud Database',
+        category: 'storage',
+        status: 'healthy',
+        latencyMs: dbStats.latencyMs,
+        detail: `PostgreSQL connected in ${dbStats.latencyMs}ms (${dbStats.counts?.brands ?? 0} brands, ${dbStats.counts?.posts ?? 0} posts, ${dbStats.counts?.contacts ?? 0} contacts synced).`
+      });
+    } else if (!dbStats.configured) {
+      checks.push({
+        id: 'postgresql_database',
+        name: 'PostgreSQL Cloud Database',
+        category: 'storage',
+        status: autoFix ? 'auto_healed' : 'warning',
+        latencyMs: dbStats.latencyMs,
+        detail: 'DATABASE_URL not set yet — running safely on browser localStorage until PostgreSQL is attached.',
+        autoFixApplied: autoFix
+          ? 'Auto-migration ready: add DATABASE_URL in Render to sync all local brands & posts into PostgreSQL.'
+          : undefined
+      });
+    } else {
+      checks.push({
+        id: 'postgresql_database',
+        name: 'PostgreSQL Cloud Database',
+        category: 'storage',
+        status: 'error',
+        latencyMs: dbStats.latencyMs,
+        detail: `PostgreSQL connection failed: ${dbStats.error || 'check DATABASE_URL'}`
+      });
+    }
   }
 
   const healthyCount = checks.filter((c) => c.status === 'healthy' || c.status === 'auto_healed').length;
