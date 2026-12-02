@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { BrandAsset } from '@/types/brand';
+import { assertSafePublicHttpUrl, extractInteractionText, getGeminiCandidateKeys } from '@/lib/serverSafety';
 import fs from 'fs';
 import path from 'path';
 
@@ -897,7 +898,7 @@ export async function POST(req: NextRequest) {
       ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 BrandCommandBot/2.0'
       : 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1 BrandCommandBot/2.0';
 
-    const apiKey = (clientApiKey || process.env.GEMINI_API_KEY || '').trim();
+    const apiKey = getGeminiCandidateKeys(clientApiKey)[0] || '';
     const sessionKey = (brandSlug || brandName || 'default').toLowerCase().replace(/[^a-z0-9-_]/g, '-');
     const sessionFilePath = getSessionFilePath(sessionKey);
 
@@ -940,8 +941,26 @@ export async function POST(req: NextRequest) {
         delete globalForOtp.__activeOtpSessions![sessionKey];
       }
 
-      const baseSite = (websiteUrl || loginUrl || 'https://evidraw.com').replace(/\/$/, '');
-      const targetLoginUrl = loginUrl.trim() || `${baseSite}/login`;
+      const rawBaseSite = (websiteUrl || loginUrl || '').trim();
+      if (!rawBaseSite) {
+        return NextResponse.json(
+          { error: 'MISSING_URL', message: 'A valid brand websiteUrl or loginUrl is required.' },
+          { status: 400 }
+        );
+      }
+      let baseSite: string;
+      let targetLoginUrl: string;
+      try {
+        baseSite = assertSafePublicHttpUrl(rawBaseSite).toString().replace(/\/$/, '');
+        targetLoginUrl = loginUrl.trim()
+          ? assertSafePublicHttpUrl(loginUrl.trim()).toString()
+          : `${baseSite}/login`;
+      } catch (urlErr: any) {
+        return NextResponse.json(
+          { error: 'INVALID_URL', message: urlErr?.message || 'Disallowed or invalid URL.' },
+          { status: 400 }
+        );
+      }
 
       const pw = await import('playwright-core');
       const browser = await pw.chromium.launch({
@@ -1082,10 +1101,7 @@ Return ONLY a valid raw JSON object (no markdown fences) matching this exact str
             input: prompt
           } as any);
 
-          const rawText = (interaction as any)?.outputs
-            ?.filter((o: any) => o.type === 'text')
-            ?.map((o: any) => o.text)
-            ?.join('') || '';
+          const rawText = extractInteractionText(interaction);
 
           if (rawText) {
             const parsed = JSON.parse(cleanJsonString(rawText));
@@ -1202,8 +1218,26 @@ Return ONLY a valid raw JSON object (no markdown fences) matching this exact str
     // ============================================================================
     // MODE 1B: DISCOVER NAVIGATION OR VERIFY OTP / FULL HEADLESS BOT CRAWLER
     // ============================================================================
-    const baseSite = (websiteUrl || loginUrl || 'https://evidraw.com').replace(/\/$/, '');
-    const targetLoginUrl = loginUrl.trim() || `${baseSite}/login`;
+    const rawBaseSite = (websiteUrl || loginUrl || '').trim();
+    if (!rawBaseSite) {
+      return NextResponse.json(
+        { error: 'MISSING_URL', message: 'A valid brand websiteUrl or loginUrl is required.' },
+        { status: 400 }
+      );
+    }
+    let baseSite: string;
+    let targetLoginUrl: string;
+    try {
+      baseSite = assertSafePublicHttpUrl(rawBaseSite).toString().replace(/\/$/, '');
+      targetLoginUrl = loginUrl.trim()
+        ? assertSafePublicHttpUrl(loginUrl.trim()).toString()
+        : `${baseSite}/login`;
+    } catch (urlErr: any) {
+      return NextResponse.json(
+        { error: 'INVALID_URL', message: urlErr?.message || 'Disallowed or invalid URL.' },
+        { status: 400 }
+      );
+    }
     const requestedTargets: string[] =
       Array.isArray(internalRoutes) && internalRoutes.length > 0
         ? internalRoutes
@@ -1593,10 +1627,7 @@ Analyze the attached screenshot and screen metadata, then return ONLY a raw JSON
           ]
         } as any);
 
-        const rawText = (interaction as any)?.outputs
-          ?.filter((o: any) => o.type === 'text')
-          ?.map((o: any) => o.text)
-          ?.join('') || '';
+        const rawText = extractInteractionText(interaction);
 
         if (rawText) {
           const parsed = JSON.parse(cleanJsonString(rawText));

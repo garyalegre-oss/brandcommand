@@ -647,9 +647,7 @@ export function AdImageStudio({ brand, onSavePost, onUpdateBrand, onOpenSocialHu
       const activeKey =
         googleApiKey ||
         (typeof window !== 'undefined'
-          ? localStorage.getItem('brandcommand_google_cloud_tts_key') ||
-            localStorage.getItem('brandcommand_gemini_key') ||
-            ''
+          ? localStorage.getItem('brandcommand_gemini_key') || ''
           : '');
 
       const res = await fetch('/api/optimize-content', {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { BrandAsset, PostFormat, SocialChannel } from '../../../types/brand';
+import { extractInteractionText, getGeminiCandidateKeys } from '@/lib/serverSafety';
 
 function cleanJsonString(str: string): string {
   return str
@@ -47,7 +48,8 @@ export async function POST(req: NextRequest) {
       websiteScreenshotUrl ||
       'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80';
 
-    const apiKey = (clientApiKey || process.env.GEMINI_API_KEY || '').trim();
+    const candidateKeys = getGeminiCandidateKeys(clientApiKey);
+    const apiKey = candidateKeys[0] || '';
 
     if (apiKey) {
       try {
@@ -132,11 +134,7 @@ Return ONLY a valid raw JSON object (no markdown fences) matching this exact sch
           input: prompt
         } as any);
 
-        const rawText =
-          (interaction as any)?.outputs
-            ?.filter((o: any) => o.type === 'text')
-            ?.map((o: any) => o.text)
-            ?.join('') || '';
+        const rawText = extractInteractionText(interaction);
 
         if (rawText) {
           const parsed = JSON.parse(cleanJsonString(rawText));

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { optimizeContentOffline } from '@/lib/offlineOptimizer';
+import { extractInteractionText, getGeminiCandidateKeys } from '@/lib/serverSafety';
 import { Brand, PostFormat } from '@/types/brand';
 
 export async function POST(req: NextRequest) {
@@ -27,9 +28,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const apiKey = customApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_CLOUD_API_KEY || process.env.GOOGLE_TTS_API_KEY;
+    const candidateKeys = getGeminiCandidateKeys(customApiKey);
+    const apiKey = candidateKeys[0] || '';
 
-    // If an API key is available, use Gemini 2.5 Flash for state-of-the-art intelligent editing
+    // If an API key is available, use Gemini 3.8 Flash for intelligent editing
     if (apiKey) {
       try {
         const ai = new GoogleGenAI({ apiKey });
@@ -67,7 +69,7 @@ Return ONLY the raw JSON object, without markdown backticks or commentary.`;
           }
         });
 
-        const rawText = interaction.output_text;
+        const rawText = extractInteractionText(interaction);
         if (rawText) {
           try {
             const parsed = JSON.parse(rawText);

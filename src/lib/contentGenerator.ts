@@ -840,7 +840,7 @@ function generateSinglePostFormat(brand: Brand, topic: string, tags: string[]): 
     };
   }
 
-  if (brand.category === 'community') {
+  if (brand.category === 'community' && (brand.id.includes('uruguay') || brand.name.toLowerCase().includes('uruguay'))) {
     return {
       title: `Publicación para Uruguay: ${topic}`,
       format: 'single',
@@ -850,11 +850,12 @@ function generateSinglePostFormat(brand: Brand, topic: string, tags: string[]): 
   }
 
   if (brand.category === 'fintech') {
+    const cleanDomain = (brand.websiteUrl || brand.name).replace(/^https?:\/\//, '');
     return {
-      title: `Option Strategy Note: ${topic}`,
+      title: `Market Strategy Note: ${topic}`,
       format: 'single',
-      tags: [...tags, '#ThetaDecay', '#CashSecuredPuts'],
-      content: `Quick trading reminder for options sellers regarding ${topic.toLowerCase()}:\n\nNever chase high IV on companies you wouldn't feel comfortable owning for the next 24 months. The premium might look sweet today, but capital preservation is the only game in town.\n\nScan high-probability setups calibrated to your exact cash account right now on OptionCove.com 📊`
+      tags: [...tags, '#TradingDiscipline', '#RiskManagement'],
+      content: `Quick strategy reminder regarding ${topic.toLowerCase()}:\n\nNever chase high volatility without a disciplined risk framework. Short-term hype looks tempting, but capital preservation and process win long-term.\n\nExplore high-conviction setups and analytics on ${cleanDomain} 📊`
     };
   }
 

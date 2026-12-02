@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+import { extractInteractionText } from '@/lib/serverSafety';
 
 export async function POST(req: NextRequest) {
   try {
@@ -120,10 +121,7 @@ Return a valid JSON object matching this exact structure:
           input: multiplierPrompt
         } as any);
 
-        const rawText = (interaction as any)?.outputs
-          ?.filter((o: any) => o.type === 'text')
-          ?.map((o: any) => o.text)
-          ?.join('') || '';
+        const rawText = extractInteractionText(interaction);
 
         if (rawText) {
           const cleaned = rawText.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();

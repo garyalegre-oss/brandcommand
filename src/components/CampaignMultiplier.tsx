@@ -218,7 +218,7 @@ export function CampaignMultiplier({ brand, onSavePost }: CampaignMultiplierProp
         keyPoints: campaign.day5Newsletter.keyTakeaways || [],
         ctaButton: {
           text: campaign.day5Newsletter.ctaText || `Explore ${brand.name}`,
-          url: campaign.day5Newsletter.ctaUrl || brand.websiteUrl || 'https://evidraw.com'
+          url: campaign.day5Newsletter.ctaUrl || brand.websiteUrl || `https://${brand.slug || 'brand'}.com`
         },
         signOff: `— The ${brand.name} Team`
       },

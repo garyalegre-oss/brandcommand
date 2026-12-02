@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { BrandCategory, SocialChannel, CategoryDefinition } from '@/types/brand';
 import { detectBrandCategory } from '@/lib/smartCategoryDetector';
+import { assertSafePublicHttpUrl, extractInteractionText } from '@/lib/serverSafety';
 
 export interface ScannedBrandProfile {
   name: string;
@@ -92,10 +93,11 @@ export async function POST(req: NextRequest) {
 
     let parsedUrl: URL;
     try {
-      parsedUrl = new URL(normalizedUrl);
-    } catch {
+      parsedUrl = assertSafePublicHttpUrl(url);
+      normalizedUrl = parsedUrl.toString();
+    } catch (urlErr: any) {
       return NextResponse.json(
-        { error: 'INVALID_URL_FORMAT', message: 'Invalid URL structure provided.' },
+        { error: 'INVALID_URL_FORMAT', message: urlErr?.message || 'Invalid or disallowed URL provided.' },
         { status: 400 }
       );
     }
@@ -537,10 +539,7 @@ Return a JSON object with:
           input: dnaPrompt
         } as any);
 
-        const rawText = (interaction as any)?.outputs
-          ?.filter((o: any) => o.type === 'text')
-          ?.map((o: any) => o.text)
-          ?.join('') || '';
+        const rawText = extractInteractionText(interaction);
 
         if (rawText) {
           const cleaned = rawText.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();

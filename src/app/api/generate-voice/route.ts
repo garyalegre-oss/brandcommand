@@ -312,7 +312,7 @@ export async function POST(req: NextRequest) {
         // Strategy 1: Google Cloud Enterprise Text-to-Speech REST endpoint (if Cloud TTS API is enabled on key)
         try {
           const googleRes = await fetch(
-            `https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`,
+            'https://texttospeech.googleapis.com/v1/text:synthesize',
             {
               method: 'POST',
               headers: {
