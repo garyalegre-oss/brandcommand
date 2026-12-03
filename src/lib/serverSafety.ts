@@ -121,3 +121,43 @@ export function sanitizeHrefUrl(rawUrl: unknown): string {
   }
   return '#';
 }
+
+/**
+ * Safely serializes JSON for embedding inside an inline <script> tag,
+ * preventing </script> breakout and reflected XSS.
+ */
+export function safeJsonForInlineScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+/**
+ * Allowlists trusted BrandCommand origins for OAuth return links and postMessage targetOrigin,
+ * blocking open redirects and cross-origin token exfiltration.
+ */
+export function sanitizeAllowedReturnOrigin(rawOrigin: unknown, fallbackOrigin = 'https://getbrandcommand.com'): string {
+  const candidate = String(rawOrigin ?? '').trim();
+  if (!candidate) return fallbackOrigin;
+  try {
+    const u = new URL(candidate);
+    const host = u.hostname.toLowerCase();
+    const isAllowedHttps =
+      u.protocol === 'https:' &&
+      (host === 'getbrandcommand.com' ||
+        host === 'www.getbrandcommand.com' ||
+        host === 'brandcommand.onrender.com');
+    const isAllowedLocal =
+      (u.protocol === 'http:' || u.protocol === 'https:') &&
+      (host === 'localhost' || host === '127.0.0.1');
+    if (isAllowedHttps || isAllowedLocal) {
+      return u.origin;
+    }
+  } catch {
+    // invalid origin
+  }
+  return fallbackOrigin;
+}

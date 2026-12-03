@@ -66,9 +66,7 @@ export function ContentComposer({ brand, onSavePost, onUpdateBrand }: ContentCom
   React.useEffect(() => {
     try {
       const saved =
-        localStorage.getItem('brandcommand_google_cloud_tts_key') ||
         localStorage.getItem('brandcommand_gemini_key') ||
-        localStorage.getItem('brandcommand_voice_api_key') ||
         localStorage.getItem('brandcommand_media_api_key') ||
         '';
       if (saved) {
@@ -287,11 +285,10 @@ export function ContentComposer({ brand, onSavePost, onUpdateBrand }: ContentCom
     const cleanTopic = topic.trim() || brand.suggestedTopics[0];
     let userKey: string | undefined = undefined;
     try {
-      userKey = localStorage.getItem('brandcommand_voice_api_key') ||
-                localStorage.getItem('brandcommand_google_cloud_tts_key') || 
-                localStorage.getItem('brandcommand_gemini_key') || 
-                localStorage.getItem('brandcommand_media_api_key') || 
-                undefined;
+      userKey =
+        localStorage.getItem('brandcommand_gemini_key') ||
+        localStorage.getItem('brandcommand_media_api_key') ||
+        undefined;
     } catch {}
 
     try {

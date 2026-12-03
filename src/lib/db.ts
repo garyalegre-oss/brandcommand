@@ -1,5 +1,90 @@
 import { Pool } from 'pg';
-import { Brand, Post, Contact } from '@/types/brand';
+import { Brand, Post, Contact, SocialChannel } from '@/types/brand';
+
+export const SERVER_MANAGED_SECRET_SENTINEL = '__stored_server_side__';
+
+export function scrubBrandSecretsForClient(brand: Brand): Brand {
+  const scrubbed: Brand = { ...brand };
+
+  if (brand.socialConnections) {
+    const cleanConns: Brand['socialConnections'] = {};
+    for (const [ch, conn] of Object.entries(brand.socialConnections)) {
+      if (!conn) continue;
+      cleanConns[ch as SocialChannel] = {
+        ...conn,
+        accessToken: conn.accessToken ? SERVER_MANAGED_SECRET_SENTINEL : undefined,
+        refreshToken: conn.refreshToken ? SERVER_MANAGED_SECRET_SENTINEL : undefined
+      };
+    }
+    scrubbed.socialConnections = cleanConns;
+  }
+
+  if (brand.botAuth) {
+    scrubbed.botAuth = {
+      ...brand.botAuth,
+      botPassword: brand.botAuth.botPassword ? SERVER_MANAGED_SECRET_SENTINEL : undefined,
+      staticOtpPin: brand.botAuth.staticOtpPin ? SERVER_MANAGED_SECRET_SENTINEL : undefined,
+      sessionCookie: brand.botAuth.sessionCookie ? SERVER_MANAGED_SECRET_SENTINEL : undefined
+    };
+  }
+
+  return scrubbed;
+}
+
+function preserveServerBrandSecrets(incoming: Brand, existing?: Brand): Brand {
+  if (!existing) return incoming;
+  const merged: Brand = { ...incoming };
+
+  if (incoming.socialConnections) {
+    const mergedConns: Brand['socialConnections'] = {};
+    for (const [ch, conn] of Object.entries(incoming.socialConnections)) {
+      if (!conn) continue;
+      const prevConn = existing.socialConnections?.[ch as SocialChannel];
+      mergedConns[ch as SocialChannel] = {
+        ...conn,
+        accessToken:
+          conn.accessToken === SERVER_MANAGED_SECRET_SENTINEL
+            ? prevConn?.accessToken
+            : conn.accessToken,
+        refreshToken:
+          conn.refreshToken === SERVER_MANAGED_SECRET_SENTINEL
+            ? prevConn?.refreshToken
+            : conn.refreshToken
+      };
+    }
+    merged.socialConnections = mergedConns;
+  }
+
+  if (incoming.botAuth) {
+    merged.botAuth = {
+      ...incoming.botAuth,
+      botPassword:
+        incoming.botAuth.botPassword === SERVER_MANAGED_SECRET_SENTINEL
+          ? existing.botAuth?.botPassword
+          : incoming.botAuth.botPassword,
+      staticOtpPin:
+        incoming.botAuth.staticOtpPin === SERVER_MANAGED_SECRET_SENTINEL
+          ? existing.botAuth?.staticOtpPin
+          : incoming.botAuth.staticOtpPin,
+      sessionCookie:
+        incoming.botAuth.sessionCookie === SERVER_MANAGED_SECRET_SENTINEL
+          ? existing.botAuth?.sessionCookie
+          : incoming.botAuth.sessionCookie
+    };
+  }
+
+  return merged;
+}
+
+export async function getBrandById(brandId: string): Promise<Brand | null> {
+  const pool = getPgPool();
+  if (!pool || !brandId) return null;
+  await ensureDbSchema();
+  const res = await pool.query<{ data: Brand }>('SELECT data FROM bc_brands WHERE id = $1 LIMIT 1', [
+    brandId
+  ]);
+  return res.rows[0]?.data || null;
+}
 
 const globalForPg = globalThis as unknown as {
   __brandCommandPgPool?: Pool;
@@ -151,8 +236,12 @@ export async function syncWorkspaceData(payload: {
     }
 
     if (Array.isArray(payload.brands)) {
-      for (const b of payload.brands) {
-        if (!b?.id) continue;
+      const existingRes = await client.query<{ id: string; data: Brand }>('SELECT id, data FROM bc_brands');
+      const existingMap = new Map<string, Brand>(existingRes.rows.map((r) => [r.id, r.data]));
+
+      for (const rawBrand of payload.brands) {
+        if (!rawBrand?.id) continue;
+        const b = preserveServerBrandSecrets(rawBrand, existingMap.get(rawBrand.id));
         await client.query(
           `INSERT INTO bc_brands (id, slug, name, data, updated_at)
            VALUES ($1, $2, $3, $4::jsonb, NOW())

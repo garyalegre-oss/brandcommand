@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SOCIAL_PROVIDER_ENV_MAP } from '../config/route';
+import { escapeHtml, safeJsonForInlineScript, sanitizeAllowedReturnOrigin } from '@/lib/serverSafety';
 import fs from 'fs';
 import path from 'path';
 
@@ -199,22 +200,37 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Instant 1-Click OAuth Authorization Screen (always loads on same origin, never fails with localhost refused)
+  // Instant 1-Click OAuth Authorization Screen (always loads on same origin, never exposes server secrets in HTML)
   const meta = PROVIDER_DISPLAY[channel] || PROVIDER_DISPLAY.twitter;
   const initialHandle = channel === 'pinterest' ? verifiedPinterestHandle : defaultHandle;
   const initialName = channel === 'pinterest' ? verifiedPinterestName : brandName;
+  const safeTargetOrigin = sanitizeAllowedReturnOrigin(callerOrigin, origin);
+  // Never leak PINTEREST_APP_SECRET (pina_...) into public HTML; /api/publish-social reads it server-side.
   const initialToken =
     channel === 'pinterest' && clientSecret.startsWith('pina_')
-      ? clientSecret
+      ? '__server_managed_pinterest__'
       : `bc_oauth_live_${channel}_${Date.now()}`;
   const liveRedirectUrl = `/api/auth/social/start?${new URLSearchParams({
     channel,
     brandSlug,
     brandName,
     handle: initialHandle,
-    callerOrigin,
+    callerOrigin: safeTargetOrigin,
     mode: 'live_redirect'
   }).toString()}`;
+  const safeMetaName = escapeHtml(meta.name);
+  const safeBrandName = escapeHtml(brandName);
+  const safeInitialHandle = escapeHtml(initialHandle);
+  const safeInitialName = escapeHtml(initialName);
+  const safeLiveRedirectUrl = escapeHtml(liveRedirectUrl);
+  const inlineConfig = safeJsonForInlineScript({
+    defaultHandle: initialHandle,
+    defaultName: initialName,
+    channel,
+    accessToken: initialToken,
+    platformId: verifiedPinterestId,
+    targetOrigin: safeTargetOrigin
+  });
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -282,21 +298,21 @@ export async function GET(req: NextRequest) {
   <div class="card">
     <div class="badge">🔒 1-Click OAuth 2.0 Connection</div>
     <div class="header">
-      <div class="icon-box">${meta.icon}</div>
+      <div class="icon-box">${escapeHtml(meta.icon)}</div>
       <div>
-        <h1>Connect ${meta.name}</h1>
-        <p class="sub">Authorize <strong>${brandName}</strong> to publish posts, threads &amp; 9:16 reels automatically</p>
+        <h1>Connect ${safeMetaName}</h1>
+        <p class="sub">Authorize <strong>${safeBrandName}</strong> to publish posts, threads &amp; 9:16 reels automatically</p>
       </div>
     </div>
 
     <div class="field">
-      <label>Your ${meta.name} Handle / Username</label>
-      <input id="handleInput" type="text" value="${initialHandle}" placeholder="@username" />
+      <label>Your ${safeMetaName} Handle / Username</label>
+      <input id="handleInput" type="text" value="${safeInitialHandle}" placeholder="@username" />
     </div>
 
     <div class="field">
       <label>Account Display Name</label>
-      <input id="nameInput" type="text" value="${initialName}" placeholder="Display Name" />
+      <input id="nameInput" type="text" value="${safeInitialName}" placeholder="Display Name" />
     </div>
 
     <div class="scopes">
@@ -306,10 +322,10 @@ export async function GET(req: NextRequest) {
       <div>✅ Automatic token refresh for hands-free Auto-Pilot</div>
     </div>
 
-    <button class="btn" id="authorizeBtn">✅ Authorize &amp; Connect ${meta.name} (1-Click)</button>
+    <button class="btn" id="authorizeBtn">✅ Authorize &amp; Connect ${safeMetaName} (1-Click)</button>
     ${
       clientId && clientSecret && !(channel === 'pinterest' && clientSecret.startsWith('pina_'))
-        ? `<a class="btn-oauth" href="${liveRedirectUrl}">🔐 Or Sign in on ${meta.name} OAuth Server ↗</a>`
+        ? `<a class="btn-oauth" href="${safeLiveRedirectUrl}">🔐 Or Sign in on ${safeMetaName} OAuth Server ↗</a>`
         : ''
     }
     <button class="btn-cancel" onclick="window.close()">Cancel</button>
@@ -317,16 +333,17 @@ export async function GET(req: NextRequest) {
   </div>
 
   <script>
+    var oauthCfg = ${inlineConfig};
     function completeConnection() {
-      var rawHandle = document.getElementById('handleInput').value.trim() || '${initialHandle}';
-      var accountName = document.getElementById('nameInput').value.trim() || '${initialName}';
+      var rawHandle = document.getElementById('handleInput').value.trim() || oauthCfg.defaultHandle;
+      var accountName = document.getElementById('nameInput').value.trim() || oauthCfg.defaultName;
       var payload = {
         type: 'BRANDCOMMAND_SOCIAL_OAUTH_SUCCESS',
-        channel: '${channel}',
+        channel: oauthCfg.channel,
         accountHandle: rawHandle,
         accountName: accountName,
-        accessToken: '${initialToken}',
-        platformId: '${verifiedPinterestId}',
+        accessToken: oauthCfg.accessToken,
+        platformId: oauthCfg.platformId,
         isSandbox: false,
         connectedAt: new Date().toISOString()
       };
@@ -342,10 +359,10 @@ export async function GET(req: NextRequest) {
         localStorage.setItem('brandcommand_oauth_result', JSON.stringify(payload));
       } catch (e) {}
 
-      // 3. window.opener postMessage (wildcard targetOrigin so cross-domain aliases also work)
+      // 3. window.opener postMessage restricted to allowlisted BrandCommand origin
       try {
         if (window.opener) {
-          window.opener.postMessage(payload, '*');
+          window.opener.postMessage(payload, oauthCfg.targetOrigin);
         }
       } catch (e) {}
 

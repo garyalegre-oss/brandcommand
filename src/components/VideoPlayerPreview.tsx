@@ -1124,7 +1124,7 @@ export function VideoPlayerPreview({
     try {
       let userKey: string | undefined = undefined;
       try {
-        userKey = localStorage.getItem('brandcommand_google_cloud_tts_key') || localStorage.getItem('brandcommand_gemini_key') || undefined;
+        userKey = localStorage.getItem('brandcommand_gemini_key') || localStorage.getItem('brandcommand_media_api_key') || undefined;
       } catch {}
 
       const promptText = directorPrompt.trim() || `Highlight the core value of ${brand.name} for ${brand.targetAudience} with clear visual demonstration.`;
@@ -1370,7 +1370,7 @@ Return valid JSON matching the VideoScript schema.`;
       localStorage.setItem('brandcommand_auto_generate_voice', 'true');
 
       // Load saved media API key (auto-fallback to Google Cloud / Gemini key already entered)
-      const savedMediaKey = localStorage.getItem('brandcommand_media_api_key') || localStorage.getItem('brandcommand_google_cloud_tts_key') || localStorage.getItem('brandcommand_gemini_key') || '';
+      const savedMediaKey = localStorage.getItem('brandcommand_media_api_key') || localStorage.getItem('brandcommand_gemini_key') || '';
       if (savedMediaKey) setMediaApiKey(savedMediaKey);
       const savedMediaProvider = localStorage.getItem('brandcommand_media_provider');
       if (savedMediaProvider) setMediaProvider(savedMediaProvider as any);
@@ -1388,7 +1388,7 @@ Return valid JSON matching the VideoScript schema.`;
     setMediaStatusMsg(null);
 
     try {
-      const activeKey = mediaApiKey || localStorage.getItem('brandcommand_google_cloud_tts_key') || localStorage.getItem('brandcommand_gemini_key') || '';
+      const activeKey = mediaApiKey || localStorage.getItem('brandcommand_gemini_key') || localStorage.getItem('brandcommand_media_api_key') || '';
       if (activeKey) {
         localStorage.setItem('brandcommand_media_api_key', activeKey);
       }
@@ -1402,6 +1402,7 @@ Return valid JSON matching the VideoScript schema.`;
           prompt: mediaPrompt,
           type: mediaType,
           apiKey: activeKey,
+          brandName: brand.name,
           brandCategory: brand.category
         })
       });
@@ -1445,11 +1446,8 @@ Return valid JSON matching the VideoScript schema.`;
 
     const activeKey =
       mediaApiKey ||
-      voiceApiKey ||
       (typeof window !== 'undefined'
-        ? localStorage.getItem('brandcommand_google_cloud_tts_key') ||
-          localStorage.getItem('brandcommand_gemini_key') ||
-          localStorage.getItem('brandcommand_voice_api_key') ||
+        ? localStorage.getItem('brandcommand_gemini_key') ||
           localStorage.getItem('brandcommand_media_api_key') ||
           ''
         : '');

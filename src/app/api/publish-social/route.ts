@@ -1,15 +1,40 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Brand, Post, SocialChannel, PublishLogEntry } from '@/types/brand';
+import { getBrandById, SERVER_MANAGED_SECRET_SENTINEL } from '@/lib/db';
 
 export async function POST(req: NextRequest) {
   try {
-    const { brand, post, channels: requestedChannels } = await req.json();
+    const { brand: incomingBrand, post, channels: requestedChannels } = await req.json();
 
-    if (!brand || !post) {
+    if (!incomingBrand || !post) {
       return NextResponse.json(
         { error: 'INVALID_PAYLOAD', message: 'Brand and Post objects are required.' },
         { status: 400 }
       );
+    }
+
+    // Hydrate server-side stored OAuth tokens from PostgreSQL if client holds scrubbed sentinel
+    let brand: Brand = incomingBrand;
+    try {
+      const storedBrand = await getBrandById(incomingBrand.id);
+      if (storedBrand?.socialConnections) {
+        const mergedConns = { ...(incomingBrand.socialConnections || {}) };
+        for (const [ch, conn] of Object.entries(mergedConns)) {
+          const c = conn as any;
+          const storedConn = storedBrand.socialConnections[ch as SocialChannel];
+          if (c && storedConn) {
+            if (!c.accessToken || c.accessToken === SERVER_MANAGED_SECRET_SENTINEL) {
+              c.accessToken = storedConn.accessToken;
+            }
+            if (!c.refreshToken || c.refreshToken === SERVER_MANAGED_SECRET_SENTINEL) {
+              c.refreshToken = storedConn.refreshToken;
+            }
+          }
+        }
+        brand = { ...incomingBrand, socialConnections: mergedConns };
+      }
+    } catch {
+      // Proceed with incoming brand if DB unavailable
     }
 
     const targetChannels: SocialChannel[] = (

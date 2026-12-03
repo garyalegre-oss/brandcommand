@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { loadAllWorkspaceData, syncWorkspaceData } from '@/lib/db';
+import { loadAllWorkspaceData, scrubBrandSecretsForClient, syncWorkspaceData } from '@/lib/db';
 
 export async function GET() {
   try {
@@ -7,7 +7,8 @@ export async function GET() {
     return NextResponse.json(
       {
         success: true,
-        ...result
+        ...result,
+        brands: result.brands.map(scrubBrandSecretsForClient)
       },
       {
         headers: {

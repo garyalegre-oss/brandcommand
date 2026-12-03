@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SOCIAL_PROVIDER_ENV_MAP } from '../config/route';
+import { escapeHtml, safeJsonForInlineScript, sanitizeAllowedReturnOrigin } from '@/lib/serverSafety';
 import fs from 'fs';
 import path from 'path';
 
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
   let accountHandle = state.defaultHandle;
   let accountName = state.brandName;
   let platformId = '';
-  let isSandbox = false;
+  const isSandbox = false;
 
   if (code && clientId && clientSecret && !errorParam) {
     try {
@@ -262,9 +263,14 @@ export async function GET(req: NextRequest) {
     isSandbox,
     connectedAt: new Date().toISOString()
   };
-  const payload = JSON.stringify(payloadObj);
-  const encodedPayload = Buffer.from(payload).toString('base64url');
-  const returnOrigin = state.callerOrigin || origin;
+  const safeInlinePayload = safeJsonForInlineScript(payloadObj);
+  // Do not put refresh tokens into the clickable URL query string
+  const urlSafePayload = JSON.stringify({ ...payloadObj, refreshToken: '' });
+  const encodedPayload = Buffer.from(urlSafePayload).toString('base64url');
+  const returnOrigin = sanitizeAllowedReturnOrigin(state.callerOrigin, origin);
+  const safeTargetOriginJs = safeJsonForInlineScript(returnOrigin);
+  const safeHandleHtml = escapeHtml(accountHandle);
+  const safeNameHtml = escapeHtml(accountName);
 
   const html = `<!DOCTYPE html>
 <html>
@@ -272,14 +278,15 @@ export async function GET(req: NextRequest) {
 <body style="background:#090d16;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;">
   <div style="text-align:center;background:#111827;border:1px solid #1f2937;border-radius:24px;padding:32px;max-width:400px;width:100%;">
     <div style="font-size:40px;margin-bottom:10px;">✅</div>
-    <h2 style="margin:0 0 8px 0;font-size:20px;">${accountHandle} Connected!</h2>
-    <p style="color:#9ca3af;font-size:13px;margin:0 0 20px 0;">1-Click OAuth authorization verified for <strong>${accountName}</strong>.</p>
-    <a id="returnLink" href="${returnOrigin}/?oauth_connected=${encodedPayload}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#10b981;color:#052e16;font-weight:800;font-size:13px;text-decoration:none;">
+    <h2 style="margin:0 0 8px 0;font-size:20px;">${safeHandleHtml} Connected!</h2>
+    <p style="color:#9ca3af;font-size:13px;margin:0 0 20px 0;">1-Click OAuth authorization verified for <strong>${safeNameHtml}</strong>.</p>
+    <a id="returnLink" href="${escapeHtml(returnOrigin)}/?oauth_connected=${encodeURIComponent(encodedPayload)}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#10b981;color:#052e16;font-weight:800;font-size:13px;text-decoration:none;">
       Return to BrandCommand Studio
     </a>
   </div>
   <script>
-    var payload = ${payload};
+    var payload = ${safeInlinePayload};
+    var targetOrigin = ${safeTargetOriginJs};
     try {
       var bc = new BroadcastChannel('brandcommand_oauth_channel');
       bc.postMessage(payload);
@@ -289,7 +296,7 @@ export async function GET(req: NextRequest) {
     } catch (e) {}
     try {
       if (window.opener) {
-        window.opener.postMessage(payload, '*');
+        window.opener.postMessage(payload, targetOrigin);
       }
     } catch (e) {}
     setTimeout(function() {
@@ -300,6 +307,9 @@ export async function GET(req: NextRequest) {
 </html>`;
 
   return new NextResponse(html, {
-    headers: { 'Content-Type': 'text/html; charset=utf-8' }
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate'
+    }
   });
 }
