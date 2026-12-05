@@ -24,7 +24,8 @@ import {
   Layers,
   Film,
   Sliders,
-  Zap
+  Zap,
+  Copy
 } from 'lucide-react';
 
 interface ModelStudioProps {
@@ -82,6 +83,18 @@ export interface StudioImageAdOption {
   bgImageUrl: string;
   visualPrompt: string;
   score: number;
+  isFinishedAiAd?: boolean;
+  modelUsed?: string;
+  firstCommentPlug?: string;
+  dmTriggerKeyword?: string;
+}
+
+function smartTrimHeadline(text: string, maxLen = 46): string {
+  const clean = (text || '').trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return (lastSpace > 18 ? sliced.slice(0, lastSpace) : sliced).replace(/[,:;\-\s]+$/, '') + '.';
 }
 
 const STUDIO_MODELS: ModelOption[] = [
@@ -409,22 +422,33 @@ function buildBrandAdPack(brand: Brand, customTopic?: string) {
     return { imageAds, videoWalkthroughScript, ugcMemeScript, carouselSlides };
   }
 
-  // Generic / Other Brand Tailored Pack (Evidraw, OptionCove, Salon, Extensions, Uruguay Conecta, or Custom Brand)
+  // Generic / Other Brand Tailored Pack (Evidraw, OptionCove, SalonGain, Salon, Extensions, Uruguay Conecta, or Custom Brand)
+  const isSalonGain = bId.includes('salongain');
+  // Use clean, text-free commercial photography for preview image ad backgrounds so HTML text NEVER collides with website text or logos
+  const cleanAdPhoto1 = isEvidraw
+    ? 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80'
+    : isSalon || isExtensions
+    ? 'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=1200&auto=format&fit=crop&q=80'
+    : isOptionCove
+    ? 'https://images.unsplash.com/photo-1642543492481-44e81e3914a7?w=1200&auto=format&fit=crop&q=80'
+    : 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1200&auto=format&fit=crop&q=80';
+  const cleanAdPhoto2 = isSalon || isExtensions
+    ? 'https://images.unsplash.com/photo-1562322140-8baeececf3df?w=1200&auto=format&fit=crop&q=80'
+    : isOptionCove
+    ? 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1200&auto=format&fit=crop&q=80'
+    : 'https://images.unsplash.com/photo-1551434678-e076c223a033?w=1200&auto=format&fit=crop&q=80';
+  const cleanAdPhoto3 = isSalon || isExtensions
+    ? 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=1200&auto=format&fit=crop&q=80'
+    : 'https://images.unsplash.com/photo-1542744173-8e7e53415bb0?w=1200&auto=format&fit=crop&q=80';
+
   const fallbackImg1 =
     desktopScreen ||
     mobileScreen ||
-    (isEvidraw
-      ? 'https://iad.microlink.io/nfv2YSyw2IdqIuytn42cgY4Lp1MEr9Uel-bHgspkTGU3HzZclPJvIcxZto1OLKM2n1BkonoirBEhouy3qN-zaw.png'
-      : isSalon || isExtensions
-      ? 'https://images.unsplash.com/photo-1560066984-138dadb4c035?w=1200&auto=format&fit=crop&q=80'
-      : 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=1200&auto=format&fit=crop&q=80');
+    cleanAdPhoto1;
   const fallbackImg2 =
     mobileScreen ||
     assets[1]?.url ||
-    fallbackImg1;
-  const fallbackImg3 =
-    assets[2]?.url ||
-    fallbackImg1;
+    cleanAdPhoto2;
 
   const topic0 = cleanedCustom || brand.suggestedTopics?.[0] || brand.tagline || `Upgrade to ${brand.name}`;
   const topic1 = brand.suggestedTopics?.[1] || `Why smart users choose ${brand.name}`;
@@ -432,54 +456,66 @@ function buildBrandAdPack(brand: Brand, customTopic?: string) {
   const imageAds: StudioImageAdOption[] = [
     {
       id: `${brand.id}-img-1`,
-      angleName: 'Option 1: Pain-Point vs. Solution Hook',
-      angleBadge: '🔥 High-ROAS Comparison',
-      badgeText: `${brand.logoEmoji || '✨'} ${brand.name.toUpperCase()} ADVANTAGE`,
-      headline: isEvidraw
-        ? 'Stop Picking Lottery Numbers Blindly.'
+      angleName: 'Option 1: Pain-Point Editorial',
+      angleBadge: '🔥 Pattern Interrupt',
+      badgeText: isSalonGain ? 'LAST-MINUTE GAP FILLER' : `${brand.logoEmoji || '✨'} ${brand.name.toUpperCase()}`,
+      headline: isSalonGain
+        ? 'Zero Empty Salon Chairs.'
+        : isEvidraw
+        ? 'Stop Picking Numbers Blindly.'
         : isOptionCove
-        ? 'Stop Buying Lotto Calls That Expire Worthless.'
+        ? 'Stop Buying Worthless Calls.'
         : bId.includes('artisan')
-        ? 'Brassiness & Faded Color Ruining Your Look?'
+        ? 'Faded Color Ruining Your Look?'
         : isExtensions && bId.includes('crown')
-        ? 'Tired of Thin Ends & Visible Extension Bonds?'
-        : topic0.slice(0, 60),
-      subheadline: brand.tagline || `Experience ${brand.name} — built for ${brand.targetAudience || 'real results'}.`,
-      ctaText: `Try ${brand.name} at ${shortDomain} →`,
+        ? 'Invisible Bonds. Full Volume.'
+        : smartTrimHeadline(topic0, 44),
+      subheadline: isSalonGain
+        ? 'Fill last-minute cancellations automatically in minutes with smart anti-spam SMS.'
+        : brand.tagline || `Experience ${brand.name} — built for ${brand.targetAudience || 'real results'}.`,
+      ctaText: `Try ${brand.name} →`,
       caption: `${topic0}\n\n${brand.tagline}\n\n👉 Explore ${brand.name} today at ${cleanUrl}\n\n${tagStr}`,
-      bgImageUrl: fallbackImg1,
-      visualPrompt: `High-impact commercial advertisement photography for ${brand.name} (${brand.tagline}), sleek studio lighting, 8k`,
-      score: 96
+      bgImageUrl: cleanAdPhoto1,
+      visualPrompt: `High-impact Vogue/Apple-grade commercial advertisement for ${brand.name} (${brand.tagline}), sleek studio lighting, 8k`,
+      score: 97
     },
     {
       id: `${brand.id}-img-2`,
-      angleName: 'Option 2: Authority & Proof Angle',
-      angleBadge: '📊 Proof & Authority',
-      badgeText: `⭐ TRUSTED BY ${(brand.category || 'INDUSTRY').toUpperCase()} INSIDERS`,
-      headline: isEvidraw
-        ? 'Build Timestamped Lottery Portfolios & Track Against Random.'
+      angleName: 'Option 2: Proof & Authority',
+      angleBadge: '📊 Luxury Proof',
+      badgeText: isSalonGain ? '24/7 AI PHONE RECEPTIONIST' : `⭐ ${brand.name.toUpperCase()} PROOF`,
+      headline: isSalonGain
+        ? 'Never Miss a Salon Call.'
+        : isEvidraw
+        ? 'Timestamped Lottery Portfolios.'
         : isOptionCove
-        ? 'Scan High-Probability Cash-Secured Puts in Seconds.'
-        : topic1.slice(0, 62),
-      subheadline: `See how ${brand.name} delivers clarity, speed, and verifiable results from day one.`,
-      ctaText: `See How ${brand.name} Works →`,
-      caption: `Here is why disciplined users are switching to ${brand.name}:\n✅ ${brand.tagline}\n✅ ${topic1}\n\n👉 ${cleanUrl}\n\n${tagStr}`,
-      bgImageUrl: fallbackImg2,
-      visualPrompt: `Editorial product showcase for ${brand.name}, authentic lifestyle and interface detail, 8k commercial photography`,
-      score: 94
+        ? 'Scan High-Yield Puts Live.'
+        : smartTrimHeadline(topic1, 44),
+      subheadline: isSalonGain
+        ? 'Answer calls 24/7, capture bookings, and sync Booker, Mindbody, or Vagaro automatically.'
+        : `See how ${brand.name} delivers clarity, speed, and verifiable results from day one.`,
+      ctaText: `See How It Works →`,
+      caption: `Here is why disciplined owners are switching to ${brand.name}:\n✅ ${brand.tagline}\n✅ ${topic1}\n\n👉 ${cleanUrl}\n\n${tagStr}`,
+      bgImageUrl: cleanAdPhoto2,
+      visualPrompt: `Editorial luxury product showcase for ${brand.name}, warm studio lighting and clean negative space, 8k commercial photography`,
+      score: 96
     },
     {
       id: `${brand.id}-img-3`,
-      angleName: 'Option 3: Direct Action / Offer Angle',
+      angleName: 'Option 3: Direct Offer',
       angleBadge: '⚡ Direct Response',
-      badgeText: `⚡ ${brand.name.toUpperCase()} • INSTANT ACCESS`,
-      headline: `Get Started With ${brand.name} in Under 60 Seconds.`,
-      subheadline: brand.tagline,
-      ctaText: `Start Now at ${shortDomain} →`,
+      badgeText: isSalonGain ? '3-MINUTE SALON SETUP' : `⚡ INSTANT ACCESS`,
+      headline: isSalonGain
+        ? 'Turn Guests Into VIPs.'
+        : `Launch ${brand.name} Today.`,
+      subheadline: isSalonGain
+        ? 'Unite booking automation, AI email campaigns, and Shopify VIP loyalty in one command center.'
+        : brand.tagline,
+      ctaText: `Start Free Trial →`,
       caption: `Ready to level up with ${brand.name}? ⚡\n\n${brand.tagline}\n\n👉 Visit ${cleanUrl} right now!\n\n${tagStr}`,
-      bgImageUrl: fallbackImg3,
-      visualPrompt: `Sleek hero launch visual for ${brand.name}, dramatic rim lighting, high-contrast luxury commercial aesthetic`,
-      score: 93
+      bgImageUrl: cleanAdPhoto3,
+      visualPrompt: `Minimalist high-fashion hero launch advertisement for ${brand.name}, warm golden rim lighting, clean studio composition`,
+      score: 95
     }
   ];
 
@@ -621,6 +657,11 @@ export function ModelStudio({
     Record<string, Partial<StudioImageAdOption>>
   >({});
   const [generatingAiBgForId, setGeneratingAiBgForId] = useState<string | null>(null);
+  const [isGeneratingAgencyAds, setIsGeneratingAgencyAds] = useState<boolean>(false);
+  const [agencyImageModel, setAgencyImageModel] = useState<
+    'gemini-nano-banana-2.1' | 'gemini-3-pro-image'
+  >('gemini-nano-banana-2.1');
+  const [copiedCaptionId, setCopiedCaptionId] = useState<string | null>(null);
   const [exportingOptionId, setExportingOptionId] = useState<string | null>(null);
   const [lastTopicPrompt, setLastTopicPrompt] = useState<string>('');
   const [bgVariationCounter, setBgVariationCounter] = useState<number>(0);
@@ -761,13 +802,25 @@ export function ModelStudio({
     });
   }, [brand, searchQuery, adPack.imageAds]);
 
-  // Composite Canvas PNG Renderer for any of the 3 Image Ad Options in any of the 4 sizes
+  // Composite Canvas PNG Renderer (or direct raw download for pure Gemini Agency Ads)
   const handleDownloadImageAdOptionPng = async (
     option: StudioImageAdOption,
     ratio: ImageAdRatio = selectedImageRatio
   ) => {
     setExportingOptionId(option.id);
     try {
+      // If this card is a finished Gemini Agency Ad graphic, export the crisp native render directly without slapping HTML overlays on it!
+      if (option.isFinishedAiAd && option.bgImageUrl) {
+        const a = document.createElement('a');
+        a.href = option.bgImageUrl;
+        a.download = `${brand.slug || 'brand'}-gemini-agency-ad-${option.id}-${ratio.replace(':', 'x')}.png`;
+        a.click();
+        setStatusMessage(
+          `✨ Downloaded finished ${ratio} Gemini Agency Ad PNG for "${option.angleName}" — ready to post!`
+        );
+        return;
+      }
+
       const spec = IMAGE_RATIO_SPECS[ratio];
       const canvas = document.createElement('canvas');
       canvas.width = spec.w;
@@ -929,10 +982,74 @@ export function ModelStudio({
     }
   };
 
-  // Generate a fresh AI background for a specific Image Ad card using /api/generate-media
+  // Real 2-Stage Gemini Agency Ad Engine (Gemini 3.8 Flash Creative Director + Parallel Nano Banana 2.1 / Pro)
+  const handleGenerateAgencyAdsWithGemini = async (
+    promptOverride?: string,
+    targetBrandOverride?: Brand
+  ) => {
+    const activeTargetBrand = targetBrandOverride || brand;
+    setIsGeneratingAgencyAds(true);
+    setStatusMessage(
+      `✨ Gemini 3.8 Flash + ${
+        agencyImageModel === 'gemini-3-pro-image' ? 'Nano Banana Pro 4K' : 'Nano Banana 2.1'
+      } are designing 3 finished agency ads for ${activeTargetBrand.name} (${selectedImageRatio})...`
+    );
+    try {
+      const geminiKey =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('brandcommand_gemini_key') ||
+            localStorage.getItem('brandcommand_media_api_key') ||
+            ''
+          : '';
+
+      const res = await fetch('/api/generate-agency-ads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          brand: activeTargetBrand,
+          prompt: promptOverride || lastTopicPrompt || promptText || '',
+          aspectRatio: selectedImageRatio,
+          imageModel: agencyImageModel,
+          count: 3,
+          apiKey: geminiKey
+        })
+      });
+
+      const data = await res.json();
+      if (data.success && Array.isArray(data.ads) && data.ads.length > 0) {
+        const nextOverrides: Record<string, Partial<StudioImageAdOption>> = {};
+        const targetIds = adPack.imageAds.map((a) => a.id);
+        data.ads.forEach((ad: StudioImageAdOption, idx: number) => {
+          const slotId = targetIds[idx] || `${activeTargetBrand.id}-img-${idx + 1}`;
+          nextOverrides[slotId] = {
+            ...ad,
+            id: slotId
+          };
+        });
+        setCustomImageAdOverrides(nextOverrides);
+        setStatusMessage(
+          `✨ Generated ${data.renderedCount || data.ads.length} finished agency ads for ${activeTargetBrand.name} with Gemini 3.8 Flash + ${
+            agencyImageModel === 'gemini-3-pro-image' ? 'Nano Banana Pro' : 'Nano Banana 2.1'
+          } — ready to export or schedule!`
+        );
+      } else {
+        setStatusMessage(
+          data.message || `⚠️ Could not render agency ads right now — try again in a moment.`
+        );
+      }
+    } catch {
+      setStatusMessage(`⚠️ Network error reaching Gemini Agency Ad Engine — please retry.`);
+    } finally {
+      setIsGeneratingAgencyAds(false);
+    }
+  };
+
+  // Regenerate a single card as a finished Gemini Agency Ad via /api/generate-agency-ads
   const handleGenerateAiBackgroundForOption = async (option: StudioImageAdOption) => {
     setGeneratingAiBgForId(option.id);
-    setStatusMessage(`🎨 Generating AI commercial background for ${brand.name} — "${option.angleName}"...`);
+    setStatusMessage(
+      `✨ Designing a fresh ${selectedImageRatio} Gemini Agency Ad for ${brand.name} — "${option.angleName}"...`
+    );
     try {
       const nextVarIdx = bgVariationCounter;
       setBgVariationCounter((prev) => prev + 1);
@@ -942,43 +1059,38 @@ export function ModelStudio({
             localStorage.getItem('brandcommand_media_api_key') ||
             ''
           : '';
-      const brandFallbackImages = [
-        brand.websiteDesktopScreenshotUrl,
-        brand.websiteMobileScreenshotUrl,
-        brand.websiteScreenshotUrl,
-        ...(brand.brandAssets || []).map((a) => a.url)
-      ].filter((u): u is string => Boolean(u));
 
-      const res = await fetch('/api/generate-media', {
+      const res = await fetch('/api/generate-agency-ads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          provider: 'gemini',
-          type: 'image',
-          imageModel: 'gemini-nano-banana-2.1',
-          apiKey: geminiKey,
-          prompt: `${option.visualPrompt}. Brand: ${brand.name} (${brand.tagline}). Ultra-crisp commercial ad background, no text overlays.`,
+          brand,
+          prompt: lastTopicPrompt || promptText || option.headline,
+          angleHint: `${option.angleName} (${option.angleBadge}) — variation #${nextVarIdx + 1}, make this visually distinct from prior variations.`,
           aspectRatio: selectedImageRatio,
-          brandName: brand.name,
-          brandCategory: brand.category,
-          brandFallbackImages,
-          variationIndex: nextVarIdx,
-          primaryColor: brand.primaryColor
+          imageModel: agencyImageModel,
+          count: 1,
+          apiKey: geminiKey
         })
       });
       const data = await res.json();
-      if (data.mediaUrl) {
+      const freshAd: StudioImageAdOption | undefined = data.ads?.[0];
+      if (freshAd && freshAd.bgImageUrl) {
         setCustomImageAdOverrides((prev) => ({
           ...prev,
           [option.id]: {
-            ...(prev[option.id] || {}),
-            bgImageUrl: data.mediaUrl
+            ...freshAd,
+            id: option.id
           }
         }));
-        setStatusMessage(data.note || `✨ Updated "${option.angleName}" with a fresh visual for ${brand.name}!`);
+        setStatusMessage(
+          `✨ Rendered a fresh finished ${selectedImageRatio} Gemini Agency Ad for "${option.angleName}"!`
+        );
+      } else {
+        setStatusMessage(data.message || `⚠️ Gemini could not render this variation — try again.`);
       }
     } catch {
-      setStatusMessage(`⚠️ Could not reach AI image generator — keeping live ${brand.name} visual.`);
+      setStatusMessage(`⚠️ Could not reach Gemini Agency Ad Engine — keeping current visual.`);
     } finally {
       setGeneratingAiBgForId(null);
     }
@@ -1372,11 +1484,17 @@ export function ModelStudio({
 
       onSaveBatchPosts([videoAdPost, imageAdPost, carouselAdPost]);
       setCustomImageAdOverrides({});
-      setStatusMessage(
-        `🎯 Generated Full Ad Pack for ${targetBrand.name}: 3 Visual Image Ad Options (4 Sizes) + 16:9 & 9:16 Video Ad + UGC/Meme Reel + 5-Slide Carousel below!`
-      );
       setPromptText('');
       setActiveGeneratedPostId(null);
+
+      // Immediately run the real 2-stage Gemini 3.8 Flash + Nano Banana 2.1 Agency Ad Engine
+      if (wantsOnlyImageAds || wantsAdPackOrOptions || activeFormatTab === 'all' || activeFormatTab === 'image_ads') {
+        void handleGenerateAgencyAdsWithGemini(textToRun, targetBrand);
+      } else {
+        setStatusMessage(
+          `🎯 Generated Full Ad Pack for ${targetBrand.name}: 3 Visual Image Ad Options (4 Sizes) + 16:9 & 9:16 Video Ad + UGC/Meme Reel + 5-Slide Carousel below!`
+        );
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -2050,12 +2168,38 @@ export function ModelStudio({
         {/* SECTION 1: 🖼️ 3 VISUAL IMAGE AD OPTIONS (1:1, 4:5, 9:16, 16:9) */}
         {(activeFormatTab === 'all' || activeFormatTab === 'image_ads') && (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-neutral-50 dark:bg-neutral-950 p-3 rounded-2xl border border-neutral-200/80 dark:border-neutral-800">
-              <div className="flex items-center gap-2">
-                <ImageIcon className="w-4 h-4 text-violet-500" />
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 bg-gradient-to-r from-violet-500/10 via-indigo-500/10 to-fuchsia-500/10 dark:from-violet-950/50 dark:via-indigo-950/40 dark:to-neutral-950 p-3.5 rounded-2xl border border-violet-500/25">
+              <div className="flex flex-wrap items-center gap-2">
+                <Sparkles className="w-4 h-4 text-violet-500 shrink-0" />
                 <span className="text-xs font-black text-neutral-900 dark:text-white">
-                  FORMAT 1: Visual Image Ad Options for {brand.name} (3 Angles)
+                  FORMAT 1: Gemini Agency Image Ads for {brand.name} (3 Finished Concepts)
                 </span>
+                <select
+                  value={agencyImageModel}
+                  onChange={(e) => setAgencyImageModel(e.target.value as any)}
+                  className="text-[11px] font-bold px-2 py-1 rounded-lg border border-violet-300/60 dark:border-violet-700/60 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100"
+                >
+                  <option value="gemini-nano-banana-2.1">🍌 Nano Banana 2.1 (Fast HD)</option>
+                  <option value="gemini-3-pro-image">✨ Nano Banana Pro (Ultra 4K)</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => handleGenerateAgencyAdsWithGemini()}
+                  disabled={isGeneratingAgencyAds}
+                  className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-violet-600 via-indigo-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-60"
+                >
+                  {isGeneratingAgencyAds ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Designing 3 Agency Ads...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Wand2 className="w-3.5 h-3.5" />
+                      <span>✨ Generate 3 Agency Ads with Gemini</span>
+                    </>
+                  )}
+                </button>
               </div>
 
               {/* 4-Size Aspect Ratio Switcher */}
@@ -2084,12 +2228,14 @@ export function ModelStudio({
                 const ratioSpec = IMAGE_RATIO_SPECS[selectedImageRatio];
                 const isLightPrimary =
                   (brand.primaryColor || '').toLowerCase() === '#b9f566' ||
-                  (brand.primaryColor || '').toLowerCase() === '#eab308';
+                  (brand.primaryColor || '').toLowerCase() === '#eab308' ||
+                  (brand.primaryColor || '').toLowerCase() === '#c89b52';
                 const btnBg =
                   brand.primaryColor && brand.primaryColor !== '#0b1930'
                     ? brand.primaryColor
                     : '#2563eb';
                 const btnText = isLightPrimary ? '#090d16' : '#ffffff';
+                const isCardLoading = isGeneratingAgencyAds || generatingAiBgForId === opt.id;
 
                 return (
                   <div
@@ -2098,11 +2244,18 @@ export function ModelStudio({
                   >
                     {/* Top Option Header */}
                     <div className="p-3 border-b border-neutral-200/70 dark:border-neutral-800 flex items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/25">
-                          {opt.angleBadge}
-                        </span>
-                        <h4 className="text-xs font-black text-neutral-900 dark:text-white mt-1">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/25">
+                            {opt.angleBadge}
+                          </span>
+                          {opt.isFinishedAiAd && (
+                            <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">
+                              ✨ Gemini Finished Ad
+                            </span>
+                          )}
+                        </div>
+                        <h4 className="text-xs font-black text-neutral-900 dark:text-white mt-1 truncate">
                           {opt.angleName}
                         </h4>
                       </div>
@@ -2115,56 +2268,113 @@ export function ModelStudio({
                     </div>
 
                     {/* Live Visual Image Ad Canvas Preview */}
-                    <div className="p-3 flex items-center justify-center bg-neutral-900/95">
+                    <div className="p-3 flex items-center justify-center bg-neutral-950">
                       <div
-                        className={`relative w-full overflow-hidden rounded-xl border border-white/15 shadow-lg ${ratioSpec.aspectClass} max-h-[340px] flex flex-col justify-between p-3.5 text-left select-none`}
+                        className={`relative w-full overflow-hidden rounded-xl border border-white/15 shadow-lg ${ratioSpec.aspectClass} max-h-[380px] flex flex-col justify-between text-left select-none bg-neutral-900`}
                       >
-                        <img
-                          src={opt.bgImageUrl}
-                          alt={opt.headline}
-                          className="absolute inset-0 w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/25 to-black/95" />
-
-                        {/* Top Row: Eyebrow Badge + Brand Mark */}
-                        <div className="relative z-10 flex items-center justify-between gap-2">
-                          <span
-                            className="px-2.5 py-1 rounded-full bg-slate-950/90 border text-[9px] font-black uppercase tracking-wider truncate"
-                            style={{
-                              borderColor: btnBg,
-                              color:
-                                brand.primaryColor === '#0b1930' ? '#38bdf8' : brand.primaryColor || '#b9f566'
-                            }}
-                          >
-                            {opt.badgeText}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-black/70 text-white text-[9px] font-extrabold border border-white/15 shrink-0">
-                            {brand.logoEmoji} {brand.name}
-                          </span>
-                        </div>
-
-                        {/* Bottom Overlay Copy & CTA Button */}
-                        <div className="relative z-10 space-y-2 pt-6">
-                          <h5 className="text-sm sm:text-base font-black text-white leading-tight drop-shadow-md">
-                            {opt.headline}
-                          </h5>
-                          <p className="text-[11px] text-slate-200 leading-snug line-clamp-2 drop-shadow">
-                            {opt.subheadline}
-                          </p>
-                          <div className="pt-1">
-                            <span
-                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-[11px] font-black shadow-md"
-                              style={{ backgroundColor: btnBg, color: btnText }}
-                            >
-                              {opt.ctaText}
-                            </span>
+                        {isCardLoading ? (
+                          <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-gradient-to-br from-neutral-900 via-violet-950/60 to-neutral-950 animate-pulse">
+                            <Sparkles className="w-7 h-7 text-violet-400 mb-2 animate-spin" />
+                            <p className="text-xs font-black text-white">
+                              Gemini Agency Designer Working...
+                            </p>
+                            <p className="text-[10px] text-neutral-300 mt-1">
+                              Rendering studio photography + native typography for {brand.name}
+                            </p>
                           </div>
-                        </div>
+                        ) : opt.isFinishedAiAd ? (
+                          /* PURE FINISHED GEMINI AGENCY AD — ZERO COLLIDING HTML OVERLAY BOXES */
+                          <img
+                            src={opt.bgImageUrl}
+                            alt={opt.headline}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          /* CLEAN PREVIEW CONCEPT CARD (BEFORE CLICKING GEMINI RENDER) */
+                          <div className="relative w-full h-full flex flex-col justify-between p-4">
+                            <img
+                              src={opt.bgImageUrl}
+                              alt={opt.headline}
+                              className="absolute inset-0 w-full h-full object-cover"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/30 to-black/95" />
+
+                            {/* Top Row */}
+                            <div className="relative z-10 flex items-center justify-between gap-2">
+                              <span
+                                className="px-2.5 py-1 rounded-full bg-slate-950/85 border text-[9px] font-black uppercase tracking-wider truncate"
+                                style={{
+                                  borderColor: btnBg,
+                                  color:
+                                    brand.primaryColor === '#0b1930' ? '#38bdf8' : brand.primaryColor || '#b9f566'
+                                }}
+                              >
+                                {opt.badgeText}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md bg-black/75 text-white text-[9px] font-extrabold border border-white/15 shrink-0">
+                                {brand.logoEmoji} {brand.name}
+                              </span>
+                            </div>
+
+                            {/* Bottom Overlay Copy */}
+                            <div className="relative z-10 space-y-1.5 pt-6">
+                              <h5 className="text-base font-black text-white leading-tight drop-shadow-md">
+                                {opt.headline}
+                              </h5>
+                              <p className="text-[11px] text-slate-200 leading-snug line-clamp-2 drop-shadow">
+                                {opt.subheadline}
+                              </p>
+                              <div className="pt-1">
+                                <span
+                                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-[11px] font-black shadow-md"
+                                  style={{ backgroundColor: btnBg, color: btnText }}
+                                >
+                                  {opt.ctaText}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
 
+                    {/* Ready-to-Post Caption Preview + 1-Click Copy */}
+                    <div className="px-3 pt-2.5 pb-1 bg-white dark:bg-neutral-900 border-t border-neutral-200/70 dark:border-neutral-800">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-400">
+                          Ready-to-Post Caption
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            try {
+                              navigator.clipboard.writeText(opt.caption);
+                              setCopiedCaptionId(opt.id);
+                              setTimeout(() => setCopiedCaptionId(null), 2000);
+                            } catch {}
+                          }}
+                          className="text-[10px] font-bold text-violet-600 dark:text-violet-400 hover:underline flex items-center gap-1"
+                        >
+                          {copiedCaptionId === opt.id ? (
+                            <>
+                              <Check className="w-3 h-3" />
+                              <span>Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy Caption</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-neutral-600 dark:text-neutral-300 line-clamp-2 leading-snug">
+                        {opt.caption}
+                      </p>
+                    </div>
+
                     {/* Action Bar for this Image Ad Option */}
-                    <div className="p-3 space-y-2 border-t border-neutral-200/70 dark:border-neutral-800 bg-white dark:bg-neutral-900">
+                    <div className="p-3 space-y-2 bg-white dark:bg-neutral-900">
                       <div className="grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
