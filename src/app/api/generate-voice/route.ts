@@ -1,6 +1,195 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cleanSpeechText } from '@/lib/speechUtils';
 import { GoogleGenAI } from '@google/genai';
+import { getGeminiCandidateKeys } from '@/lib/serverSafety';
+
+interface GeminiVoicePreset {
+  voice: string;
+  style: string;
+}
+
+const GEMINI_STUDIO_VOICE_MAP: Record<string, GeminiVoicePreset> = {
+  'gemini-aoede': {
+    voice: 'Aoede',
+    style: 'Warm, refined, polished luxury commercial narrator with natural human breathing, inviting conversational rhythm, and crystal-clear studio articulation.'
+  },
+  'gemini-kore': {
+    voice: 'Kore',
+    style: 'Crisp, modern, ultra-natural female studio narrator with warm conversational energy and clean commercial pacing.'
+  },
+  'gemini-leda': {
+    voice: 'Leda',
+    style: 'Soft, graceful editorial spa and beauty brand narrator, smooth natural warmth and effortless elegance.'
+  },
+  'gemini-fenrir': {
+    voice: 'Fenrir',
+    style: 'Confident, bold, high-impact male commercial narrator with natural human inflection, punchy pacing, and genuine enthusiasm.'
+  },
+  'gemini-puck': {
+    voice: 'Puck',
+    style: 'Energetic, authentic social media creator speaking naturally on TikTok and Reels, lively expressive delivery with real human cadence.'
+  },
+  'gemini-charon': {
+    voice: 'Charon',
+    style: 'Deep, authoritative documentary and broadcast male narrator, grounded, trustworthy, and commanding.'
+  },
+  'gemini-zephyr': {
+    voice: 'Zephyr',
+    style: 'Bright, friendly, conversational female product walkthrough narrator, clear and approachable.'
+  },
+  'gemini-orus': {
+    voice: 'Orus',
+    style: 'Sharp, executive male tech and SaaS narrator, clear, confident, and persuasive.'
+  },
+  'en-US-Journey-F': {
+    voice: 'Puck',
+    style: 'Upbeat, natural social media creator voice, expressive and engaging.'
+  },
+  'en-US-Journey-D': {
+    voice: 'Fenrir',
+    style: 'Deep, confident male commercial narrator, crisp and authentic.'
+  },
+  'en-US-Journey-O': {
+    voice: 'Aoede',
+    style: 'Warm, modern female product narrator, clear and dynamic.'
+  },
+  'en-US-Studio-Q': {
+    voice: 'Charon',
+    style: 'Authoritative broadcast male narrator, steady and persuasive.'
+  },
+  'en-US-Studio-O': {
+    voice: 'Aoede',
+    style: 'Refined British-inflected commercial studio narrator, polished and clear.'
+  },
+  'en-US-Neural2-D': {
+    voice: 'Orus',
+    style: 'Direct, punchy male creator narrator with crisp natural delivery.'
+  },
+  'es-US-Google-Cloud': {
+    voice: 'Aoede',
+    style: 'Natural, warm Latin American Spanish studio narrator with expressive, authentic human cadence.'
+  },
+  'es-US-Journey-F': {
+    voice: 'Aoede',
+    style: 'Natural, warm Latin American Spanish studio narrator with expressive, authentic human cadence.'
+  }
+};
+
+function resolveGeminiStudioVoice(
+  rawVoiceName: string,
+  brandCategory?: string,
+  brandName?: string
+): GeminiVoicePreset {
+  if (GEMINI_STUDIO_VOICE_MAP[rawVoiceName]) {
+    return GEMINI_STUDIO_VOICE_MAP[rawVoiceName];
+  }
+
+  const bCat = (brandCategory || '').toLowerCase();
+  const bName = (brandName || '').toLowerCase();
+
+  if (bCat === 'community' && bName.includes('uruguay')) {
+    return GEMINI_STUDIO_VOICE_MAP['es-US-Google-Cloud'];
+  }
+  if (bCat === 'salon' || bCat === 'extensions' || bName.includes('salon') || bName.includes('crown')) {
+    return GEMINI_STUDIO_VOICE_MAP['gemini-aoede'];
+  }
+  if (bCat === 'gaming' || bCat === 'fintech' || bName.includes('varbona') || bName.includes('optioncove')) {
+    return GEMINI_STUDIO_VOICE_MAP['gemini-fenrir'];
+  }
+  return GEMINI_STUDIO_VOICE_MAP['gemini-kore'];
+}
+
+function extractAudioFromInteraction(interaction: any): { data: string; mimeType: string } | null {
+  if (interaction?.output_audio?.data) {
+    return {
+      data: interaction.output_audio.data,
+      mimeType: interaction.output_audio.mime_type || 'audio/wav'
+    };
+  }
+  const steps = interaction?.steps || [];
+  for (const step of steps) {
+    if (step?.type === 'model_output' && Array.isArray(step.content)) {
+      for (const block of step.content) {
+        if (block?.type === 'audio' && block.data) {
+          return {
+            data: block.data,
+            mimeType: block.mime_type || 'audio/wav'
+          };
+        }
+      }
+    }
+  }
+  const outputs = interaction?.outputs || [];
+  for (const out of outputs) {
+    if (out?.type === 'audio' && out.data) {
+      return {
+        data: out.data,
+        mimeType: out.mime_type || 'audio/wav'
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Primary Ultra-Realistic Voice Engine: Google Gemini 3.8 Native Speech (gemini-3.8-flash-tts)
+ * Uses expressive studio voices + speech_metadata style direction via GEMINI_API_KEY.
+ */
+async function synthesizeGemini38StudioAudio(
+  cleanedText: string,
+  rawVoiceName: string,
+  brandCategory?: string,
+  brandName?: string,
+  customApiKey?: string
+): Promise<{ audioUrl: string; model: string; studioVoice: string } | null> {
+  const keys = getGeminiCandidateKeys(customApiKey);
+  if (keys.length === 0) return null;
+
+  const preset = resolveGeminiStudioVoice(rawVoiceName, brandCategory, brandName);
+  const models = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+
+  for (const key of keys) {
+    const ai = new GoogleGenAI({ apiKey: key });
+    for (const model of models) {
+      try {
+        const interaction = await ai.interactions.create({
+          model,
+          input: [
+            {
+              type: 'text',
+              text: cleanedText,
+              annotations: [
+                {
+                  type: 'speech_metadata',
+                  style: preset.style
+                }
+              ]
+            }
+          ],
+          generation_config: {
+            speech_config: [{ voice: preset.voice }]
+          },
+          response_format: {
+            type: 'audio',
+            mime_type: 'audio/mp3'
+          }
+        } as any);
+
+        const extracted = extractAudioFromInteraction(interaction);
+        if (extracted?.data) {
+          return {
+            audioUrl: `data:${extracted.mimeType};base64,${extracted.data}`,
+            model,
+            studioVoice: preset.voice
+          };
+        }
+      } catch (err: any) {
+        console.warn(`Gemini TTS (${model} / ${preset.voice}) fallback note:`, err?.message || err);
+      }
+    }
+  }
+  return null;
+}
+import { cleanSpeechText } from '@/lib/speechUtils';
 
 interface WordTimestamp {
   word: string;
@@ -252,7 +441,14 @@ async function synthesizeKeylessNeuralMp3(text: string, voicePersona?: string): 
 
 export async function POST(req: NextRequest) {
   try {
-    const { text, provider, voice, apiKey: customApiKey } = await req.json();
+    const {
+      text,
+      provider,
+      voice,
+      apiKey: customApiKey,
+      brandCategory,
+      brandName
+    } = await req.json();
 
     if (!text) {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });
@@ -267,20 +463,42 @@ export async function POST(req: NextRequest) {
 
     const activeProvider = provider || 'google';
 
-    // 1. Google Cloud / Neural Studio Voices - Default Provider (Works with OR without an API key!)
+    // 1. Google Gemini 3.8 Studio AI Voices (Primary) + Google Cloud TTS Fallback
     if (activeProvider === 'google' || activeProvider === 'google_tts' || activeProvider === 'gemini') {
       const apiKey = customApiKey || process.env.GOOGLE_TTS_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_CLOUD_API_KEY;
-      const rawVoiceName = voice || 'google-cloud-standard';
+      const rawVoiceName = voice || 'gemini-studio-auto';
+
+      // Strategy 0 (PRIMARY): Google Gemini 3.8 Native Studio Speech (gemini-3.8-flash-tts)
+      // Produces human studio-actor inflection, breathing, and pacing using GEMINI_API_KEY
+      const geminiStudio = await synthesizeGemini38StudioAudio(
+        cleanedText,
+        rawVoiceName,
+        brandCategory,
+        brandName,
+        customApiKey
+      );
+      if (geminiStudio) {
+        return NextResponse.json({
+          audioUrl: geminiStudio.audioUrl,
+          provider: 'gemini-3.8-tts',
+          model: geminiStudio.model,
+          voice: rawVoiceName,
+          studioVoice: geminiStudio.studioVoice,
+          words: []
+        });
+      }
+
       const isGoogleStandardDefault =
         !rawVoiceName ||
+        rawVoiceName === 'gemini-studio-auto' ||
+        rawVoiceName.startsWith('gemini-') ||
         rawVoiceName === 'google-cloud-standard' ||
         rawVoiceName === 'en-US-Google-Cloud' ||
         rawVoiceName === 'en-GB-Google-Cloud' ||
         rawVoiceName === 'en-AU-Google-Cloud' ||
         rawVoiceName === 'es-US-Google-Cloud';
 
-      // When Google Cloud TTS standard voice is selected (the default), synthesize directly with
-      // Google Cloud Standard TTS first so the voice stays 100% consistent across every video & brand!
+      // Fallback Strategy 1: Google Cloud Standard TTS when Gemini key is unavailable
       if (isGoogleStandardDefault) {
         const standardGoogleMp3 = await synthesizeGoogleCloudStandardMp3(cleanedText, rawVoiceName);
         if (standardGoogleMp3) {

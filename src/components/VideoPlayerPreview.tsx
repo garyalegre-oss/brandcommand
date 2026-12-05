@@ -1280,7 +1280,7 @@ Return valid JSON matching the VideoScript schema.`;
   // Studio Voiceover API State (Always defaults to Google Cloud TTS 'google-cloud-standard')
   const [isVoiceModalOpen, setIsVoiceModalOpen] = useState(false);
   const [voiceProvider, setVoiceProvider] = useState<'google' | 'openai' | 'elevenlabs'>('google');
-  const [voiceName, setVoiceName] = useState<string>('google-cloud-standard');
+  const [voiceName, setVoiceName] = useState<string>('gemini-studio-auto');
   const [voiceApiKey, setVoiceApiKey] = useState(() => {
     if (typeof window !== 'undefined') {
       return (
@@ -1364,8 +1364,11 @@ Return valid JSON matching the VideoScript schema.`;
       }
       setVoiceProvider('google');
       localStorage.setItem('brandcommand_voice_provider', 'google');
-      setVoiceName('google-cloud-standard');
-      localStorage.setItem('brandcommand_voice_name', 'google-cloud-standard');
+      const savedVoice = localStorage.getItem('brandcommand_voice_name') || '';
+      const resolvedVoice =
+        savedVoice && savedVoice.startsWith('gemini-') ? savedVoice : 'gemini-studio-auto';
+      setVoiceName(resolvedVoice);
+      localStorage.setItem('brandcommand_voice_name', resolvedVoice);
       setAutoGenerateVoice(true);
       localStorage.setItem('brandcommand_auto_generate_voice', 'true');
 
@@ -2624,7 +2627,9 @@ Return valid JSON matching the VideoScript schema.`;
           text: fullSpeechText,
           provider: activeProvider,
           voice: activeVoice,
-          apiKey: activeKey
+          apiKey: activeKey,
+          brandName: brand.name,
+          brandCategory: brand.category
         })
       });
 
@@ -4322,6 +4327,9 @@ Return valid JSON matching the VideoScript schema.`;
                   onChange={async (e) => {
                     const nextVoice = e.target.value;
                     setVoiceName(nextVoice);
+                    try {
+                      localStorage.setItem('brandcommand_voice_name', nextVoice);
+                    } catch {}
                     setAudioUrl(null);
                     const ok = await triggerVoiceGeneration({
                       customVoice: nextVoice,
@@ -4334,17 +4342,16 @@ Return valid JSON matching the VideoScript schema.`;
                   title="Switch AI Voiceover Persona (Synthesizes Neural MP3 Audio Instantly)"
                   className="px-2 py-1.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-800 dark:text-neutral-100 font-bold text-[10.5px] cursor-pointer focus:outline-none hover:border-neutral-400 max-w-[128px] truncate"
                 >
-                  <option value="google-cloud-standard">☁️ Google Cloud TTS</option>
-                  <option value="en-GB-Google-Cloud">☁️ Google Cloud (UK)</option>
-                  <option value="en-AU-Google-Cloud">☁️ Google Cloud (AU)</option>
-                  <option value="es-US-Google-Cloud">☁️ Google Cloud (ES)</option>
-                  <option value="en-US-Journey-F">🎙️ Jessie (Viral F)</option>
-                  <option value="en-US-Journey-D">🎙️ Marcus (Deep M)</option>
-                  <option value="en-US-Neural2-D">🎙️ Liam (Creator M)</option>
-                  <option value="en-US-Journey-O">🎙️ Chloe (Warm F)</option>
-                  <option value="en-US-Studio-Q">🎙️ Broadcast (Auth M)</option>
-                  <option value="en-US-Studio-O">🎙️ Oliver (UK Studio)</option>
-                  <option value="es-US-Journey-F">🎙️ Sofia (Español)</option>
+                  <option value="gemini-studio-auto">🎙️ Gemini 3.8 Studio (Auto)</option>
+                  <option value="gemini-aoede">✨ Aoede (Luxury Salon F)</option>
+                  <option value="gemini-kore">🎙️ Kore (Modern Studio F)</option>
+                  <option value="gemini-fenrir">🔥 Fenrir (Bold Commercial M)</option>
+                  <option value="gemini-puck">⚡ Puck (Viral UGC Creator)</option>
+                  <option value="gemini-charon">🎯 Charon (Deep Authority M)</option>
+                  <option value="gemini-zephyr">☀️ Zephyr (Friendly Guide F)</option>
+                  <option value="gemini-leda">👑 Leda (Editorial Spa F)</option>
+                  <option value="gemini-orus">💼 Orus (Tech Executive M)</option>
+                  <option value="es-US-Google-Cloud">🇪🇸 Aoede (Español Studio)</option>
                 </select>
               </div>
             </div>
@@ -5747,7 +5754,7 @@ Return valid JSON matching the VideoScript schema.`;
                       </span>
                     </div>
                     <p className="text-[10px] text-neutral-400">
-                      Locked default voice for {brand.name}: <span className="font-semibold text-emerald-500">☁️ Google Cloud TTS ({voiceName})</span>
+                      Locked default voice for {brand.name}: <span className="font-semibold text-emerald-500">🎙️ Gemini 3.8 Studio AI ({voiceName})</span>
                     </p>
                   </div>
                 </div>
@@ -5770,17 +5777,16 @@ Return valid JSON matching the VideoScript schema.`;
                     }}
                     className="px-2.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-100 font-bold text-xs cursor-pointer"
                   >
-                    <option value="google-cloud-standard">☁️ Google Cloud TTS (Default)</option>
-                    <option value="en-GB-Google-Cloud">☁️ Google Cloud TTS (UK)</option>
-                    <option value="en-AU-Google-Cloud">☁️ Google Cloud TTS (AU)</option>
-                    <option value="es-US-Google-Cloud">☁️ Google Cloud TTS (ES)</option>
-                    <option value="en-US-Journey-F">🎙️ Jessie (Viral F)</option>
-                    <option value="en-US-Journey-D">🎙️ Marcus (Deep M)</option>
-                    <option value="en-US-Neural2-D">🎙️ Liam (Creator M)</option>
-                    <option value="en-US-Journey-O">🎙️ Chloe (Warm F)</option>
-                    <option value="en-US-Studio-Q">🎙️ Broadcast (Auth M)</option>
-                    <option value="en-US-Studio-O">🎙️ Oliver (UK Studio)</option>
-                    <option value="es-US-Journey-F">🎙️ Sofia (Español)</option>
+                    <option value="gemini-studio-auto">🎙️ Gemini 3.8 Studio (Auto Brand Match)</option>
+                    <option value="gemini-aoede">✨ Aoede (Warm Luxury Salon F)</option>
+                    <option value="gemini-kore">🎙️ Kore (Crisp Modern Studio F)</option>
+                    <option value="gemini-fenrir">🔥 Fenrir (Bold Commercial M)</option>
+                    <option value="gemini-puck">⚡ Puck (Viral UGC Creator)</option>
+                    <option value="gemini-charon">🎯 Charon (Deep Authority M)</option>
+                    <option value="gemini-zephyr">☀️ Zephyr (Friendly Walkthrough F)</option>
+                    <option value="gemini-leda">👑 Leda (Editorial Spa F)</option>
+                    <option value="gemini-orus">💼 Orus (Executive Tech M)</option>
+                    <option value="es-US-Google-Cloud">🇪🇸 Aoede (Español Studio)</option>
                   </select>
 
                   <button
@@ -6087,6 +6093,9 @@ Return valid JSON matching the VideoScript schema.`;
                   onChange={(e) => {
                     const nextVoice = e.target.value;
                     setVoiceName(nextVoice);
+                    try {
+                      localStorage.setItem('brandcommand_voice_name', nextVoice);
+                    } catch {}
                     setAudioUrl(null);
                     triggerVoiceGeneration({ customVoice: nextVoice, autoplay: isPlaying });
                   }}
@@ -6094,18 +6103,16 @@ Return valid JSON matching the VideoScript schema.`;
                 >
                   {voiceProvider === 'google' ? (
                     <>
-                      <option value="google-cloud-standard">☁️ Google Cloud TTS (Standard US - Default)</option>
-                      <option value="en-GB-Google-Cloud">☁️ Google Cloud TTS (British UK)</option>
-                      <option value="en-AU-Google-Cloud">☁️ Google Cloud TTS (Australian)</option>
-                      <option value="es-US-Google-Cloud">☁️ Google Cloud TTS (Spanish / Español)</option>
-                      <option value="en-US-Journey-D">Journey Male (Deep & Confident - Recommended for {brand.name})</option>
-                      <option value="en-US-Journey-F">Journey Female (Expressive & Warm - Best for TikTok & Reels)</option>
-                      <option value="en-US-Journey-O">Journey Modern Female (Clear & Dynamic Product Reviewer)</option>
-                      <option value="en-US-Studio-O">Studio Broadcast Female (Commercial Quality)</option>
-                      <option value="en-US-Studio-Q">Studio Broadcast Male (Authoritative & Deep)</option>
-                      <option value="en-US-Neural2-F">Neural2 Female (Natural Conversational)</option>
-                      <option value="en-US-Neural2-D">Neural2 Male (Direct & Punchy)</option>
-                      <option value="es-US-Journey-F">Spanish Journey Female (Natural Latin Voiceover)</option>
+                      <option value="gemini-studio-auto">🎙️ Gemini 3.8 Studio AI (Auto Match for {brand.name} — Default)</option>
+                      <option value="gemini-aoede">✨ Aoede — Warm Luxury Female (Best for SalonGain &amp; Beauty)</option>
+                      <option value="gemini-kore">🎙️ Kore — Crisp Modern Studio Female (Best for SaaS &amp; Ads)</option>
+                      <option value="gemini-fenrir">🔥 Fenrir — Bold Confident Commercial Male (Best for Varbona &amp; Finance)</option>
+                      <option value="gemini-puck">⚡ Puck — Energetic UGC Creator (Best for TikTok &amp; Reels)</option>
+                      <option value="gemini-charon">🎯 Charon — Deep Authority Broadcast Male</option>
+                      <option value="gemini-zephyr">☀️ Zephyr — Bright Friendly Product Walkthrough Female</option>
+                      <option value="gemini-leda">👑 Leda — Soft Editorial Spa &amp; Luxury Female</option>
+                      <option value="gemini-orus">💼 Orus — Sharp Tech Executive Male</option>
+                      <option value="es-US-Google-Cloud">🇪🇸 Aoede — Natural Spanish / Español Studio</option>
                     </>
                   ) : voiceProvider === 'elevenlabs' ? (
                     <>

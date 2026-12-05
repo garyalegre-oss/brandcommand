@@ -484,7 +484,9 @@ export function InsideAppTutorialStudio({
         body: JSON.stringify({
           text,
           provider: 'google',
-          voice: 'google-cloud-standard'
+          voice: 'gemini-studio-auto',
+          brandName: brand.name,
+          brandCategory: brand.category
         })
       });
       const data = await res.json();
